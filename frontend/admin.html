@@ -8,18 +8,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <link rel="stylesheet" href="assets/css/design-system.css?v=20261209-6">
   <style>
     @media print {
       @page {
@@ -52,40 +46,6 @@
       body:not(.print-report) #modal-barcode-label > div > div:last-child {
         display: none !important;
       }
-
-      body.print-report * { visibility: hidden !important; }
-      body.print-report #section-laporan,
-      body.print-report #section-laporan * { visibility: visible !important; }
-      body.print-report #section-laporan {
-        position: static !important;
-        display: block !important;
-        width: 100% !important;
-        padding: 0 !important;
-        background: #ffffff !important;
-      }
-      body.print-report .no-print { display: none !important; }
-      body.print-report #laporan-container {
-        overflow: visible !important;
-        padding: 0 !important;
-      }
-      body.print-report #section-laporan > div:last-child {
-        overflow: visible !important;
-        border: 0 !important;
-        box-shadow: none !important;
-      }
-      body.print-report table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-        font-size: 9pt !important;
-      }
-      body.print-report thead { display: table-header-group; }
-      body.print-report tr { break-inside: avoid; page-break-inside: avoid; }
-      body.print-report th, body.print-report td {
-        padding: 6px 8px !important;
-        border: 1px solid #cbd5e1 !important;
-        color: #0f172a !important;
-      }
-      body.print-report th { background: #f1f5f9 !important; }
 
       body:not(.print-report) * { visibility: hidden !important; }
       body:not(.print-report) #print-barcode-area,
@@ -171,21 +131,21 @@
   <div id="toast-container" class="pointer-events-none fixed right-4 top-4 z-[60] flex w-full max-w-sm flex-col gap-2.5"></div>
 
   <!-- Mobile sidebar backdrop -->
-  <div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-slate-900/40 backdrop-blur-xs lg:hidden"></div>
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-slate-900/40 backdrop-blur-sm lg:hidden"></div>
 
   <div class="flex min-h-screen">
     <!-- SIDEBAR -->
-    <aside id="admin-sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-emerald-900/60 bg-gradient-to-b from-emerald-950 via-emerald-900 to-teal-950 text-emerald-50 shadow-xl shadow-emerald-950/15 transition-transform duration-200 lg:static lg:translate-x-0">
-      <div class="flex items-center justify-between border-b border-white/10 px-6 py-5">
-        <a href="admin.html" class="flex items-center gap-3">
-          <span class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-emerald-300 shadow-inner backdrop-blur-sm">
+    <aside id="admin-sidebar" class="app-sidebar fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-emerald-900/60 bg-gradient-to-b from-emerald-950 via-emerald-900 to-teal-950 text-emerald-50 shadow-xl shadow-emerald-950/15 lg:static lg:translate-x-0">
+      <div class="sidebar-brand-row flex items-center justify-between border-b border-white/10 px-6 py-5">
+        <a href="admin.html" class="flex items-center gap-3 min-w-0">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-emerald-300 shadow-inner backdrop-blur-sm">
             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
               <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/>
             </svg>
           </span>
-          <span>
+          <span class="sidebar-text min-w-0">
             <span class="block text-[11px] font-bold uppercase tracking-wider text-emerald-300">Admin Panel</span>
-            <span class="block text-base font-bold tracking-tight text-white">Peminjaman Barang</span>
+            <span class="block truncate text-base font-bold tracking-tight text-white">Peminjaman Barang</span>
           </span>
         </a>
         <button id="close-sidebar" type="button" class="rounded-lg p-1.5 text-emerald-200 hover:bg-white/10 hover:text-white lg:hidden" aria-label="Tutup menu">
@@ -194,44 +154,54 @@
       </div>
 
       <nav class="flex-1 space-y-1 overflow-y-auto px-3.5 py-5" aria-label="Navigasi Admin">
-        <p class="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Inventaris</p>
-        <button type="button" data-section="barang" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
-          <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
-          <span>Barang &amp; Barcode</span>
-        </button>
-        <button type="button" data-section="kategori" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
-          <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z"/></svg>
-          <span>Kategori</span>
+        <p class="sidebar-group-label px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Utama</p>
+        <button type="button" data-section="dashboard" title="Dashboard" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+          <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+          <span class="sidebar-text">Dashboard</span>
         </button>
 
-        <p class="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Transaksi</p>
-        <button type="button" data-section="peminjaman" class="nav-btn flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+        <p class="sidebar-group-label px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Inventaris</p>
+        <button type="button" data-section="barang" title="Barang &amp; Barcode" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+          <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+          <span class="sidebar-text">Barang &amp; Barcode</span>
+        </button>
+        <button type="button" data-section="kategori" title="Kategori" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+          <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z"/></svg>
+          <span class="sidebar-text">Kategori</span>
+        </button>
+
+        <p class="sidebar-group-label px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Transaksi</p>
+        <button type="button" data-section="peminjaman" title="Peminjaman" class="nav-btn flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
           <span class="flex items-center gap-3">
             <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z"/></svg>
-            <span>Peminjaman</span>
+            <span class="sidebar-text">Peminjaman</span>
           </span>
-          <span id="nav-pending-badge" class="hidden rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-slate-950">0</span>
+          <span id="nav-pending-badge" class="sidebar-badge-pill hidden rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-bold text-slate-950">0</span>
         </button>
-        <button type="button" data-section="pengembalian" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+        <button type="button" data-section="pengembalian" title="Pengembalian" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
           <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
-          <span>Pengembalian</span>
+          <span class="sidebar-text">Pengembalian</span>
         </button>
 
-        <p class="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Sistem</p>
-        <button type="button" data-section="pengguna" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+        <p class="sidebar-group-label px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-emerald-300/70">Sistem</p>
+        <button type="button" data-section="pengguna" title="Pengguna" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
           <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
-          <span>Pengguna</span>
+          <span class="sidebar-text">Pengguna</span>
         </button>
-        <button type="button" data-section="laporan" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+        <button type="button" data-section="laporan" title="Laporan &amp; Log" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
           <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
-          <span>Laporan &amp; Log</span>
+          <span class="sidebar-text">Laporan &amp; Log</span>
+        </button>
+        <button type="button" data-section="database" title="Backup &amp; Restore" class="nav-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition">
+          <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+          <span class="sidebar-text">Backup &amp; Restore</span>
         </button>
       </nav>
 
-      <!-- Footer profil admin -->
+      <!-- Footer profil admin & Logout -->
       <div class="border-t border-white/10 p-4">
-        <div class="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
-          <div class="flex min-w-0 items-center gap-2.5">
+        <div class="sidebar-footer-card flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur-sm">
+          <div class="sidebar-user-meta flex min-w-0 items-center gap-2.5">
             <span id="admin-avatar" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-400/20 text-xs font-bold text-emerald-200 ring-1 ring-emerald-300/30">AD</span>
             <div class="min-w-0">
               <p id="admin-name" class="truncate text-sm font-bold text-white">Administrator</p>
@@ -248,21 +218,29 @@
     <!-- MAIN CONTENT -->
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- TOPBAR -->
-      <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 px-4 py-3.5 backdrop-blur-md sm:px-6 lg:px-8">
+      <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <button id="open-sidebar" type="button" class="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden" aria-label="Buka menu">
               <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
             </button>
+            <button id="toggle-sidebar-desktop" type="button" title="Ciutkan sidebar" aria-expanded="true" class="hidden rounded-xl border border-slate-200 p-2 text-slate-600 transition hover:bg-slate-50 hover:text-emerald-700 lg:inline-flex" aria-label="Toggle sidebar">
+              <svg class="sidebar-collapse-icon h-5 w-5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5"/></svg>
+            </button>
             <div>
+              <nav id="page-breadcrumb" aria-label="Breadcrumb" class="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <span>Admin</span>
+                <span class="text-slate-300">/</span>
+                <span class="font-semibold text-emerald-700">Barang &amp; Barcode</span>
+              </nav>
               <h1 id="page-title" class="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">Inventaris Barang &amp; Barcode</h1>
-              <p id="page-subtitle" class="text-xs text-slate-500">Kelola stok, tambah barang baru, generate dan cetak label barcode.</p>
+              <p id="page-subtitle" class="hidden text-xs text-slate-500 sm:block">Kelola stok, tambah barang baru, generate dan cetak label barcode.</p>
             </div>
           </div>
 
           <div class="flex items-center gap-2.5">
             <!-- Quick Barcode Scanner Lookup -->
-            <form id="quick-scan-form" class="relative hidden sm:block">
+            <form id="quick-scan-form" class="relative hidden md:block">
               <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.25h1.5v1.5h-1.5v-1.5zm3 0h1.5v1.5h-1.5v-1.5zm0 3h1.5v1.5h-1.5v-1.5zm-3 0h1.5v1.5h-1.5v-1.5zm3-1.5h3v3h-3v-3z"/></svg>
               </span>
@@ -270,83 +248,193 @@
                 id="quick-scan-input"
                 type="text"
                 placeholder="Scan / cek barcode (Enter)..."
-                class="w-56 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 placeholder-slate-400 transition focus:w-64 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                class="w-48 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 placeholder-slate-400 transition focus:w-60 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
               >
             </form>
 
-            <button id="topbar-add-barang" type="button" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-emerald-700/20 transition hover:bg-emerald-800 sm:px-4 sm:text-sm">
+            <button id="topbar-add-barang" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white shadow-sm shadow-emerald-700/20 transition hover:bg-emerald-800 sm:px-3.5 sm:text-sm">
               <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-              <span>Tambah Barang</span>
+              <span class="hidden sm:inline">Tambah Barang</span>
             </button>
+
+            <!-- Dropdown Profil Topbar -->
+            <div class="relative">
+              <button id="profile-menu-btn" type="button" aria-expanded="false" aria-haspopup="true" class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-left transition hover:border-emerald-300 hover:bg-slate-50">
+                <span id="topbar-user-avatar" class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-xs font-bold text-white">AD</span>
+                <span class="hidden max-w-[120px] sm:block">
+                  <span id="topbar-user-name" class="block truncate text-xs font-bold text-slate-900">Administrator</span>
+                  <span id="topbar-user-role" class="block text-[10px] font-semibold uppercase tracking-wider text-emerald-700">admin</span>
+                </span>
+                <svg class="hidden h-4 w-4 text-slate-400 sm:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+              </button>
+
+              <div id="profile-dropdown" class="absolute right-0 mt-2 hidden w-60 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+                <div class="border-b border-slate-100 px-3 py-2.5">
+                  <p id="dropdown-user-name" class="truncate text-sm font-bold text-slate-900">Administrator</p>
+                  <div class="mt-0.5 flex items-center gap-2">
+                    <span id="dropdown-user-username" class="truncate font-mono text-xs text-slate-500">@admin</span>
+                    <span id="dropdown-user-role" class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">admin</span>
+                  </div>
+                </div>
+                <div class="pt-1.5">
+                  <button id="dropdown-logout-btn" type="button" class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-red-600 transition hover:bg-red-50">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
+                    <span>Keluar dari Aplikasi</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </header>
 
       <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 sm:p-6 lg:p-8">
-        <!-- KPI SUMMARY CARDS -->
-        <section id="kpi-grid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Barang</p>
-              <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
-              </span>
-            </div>
-            <p id="stat-total-barang" class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">-</p>
-            <p class="mt-1 text-xs text-slate-500">Jenis barang terdaftar</p>
-          </article>
+        <!-- SECTION: ADMIN DASHBOARD -->
+        <section id="section-dashboard" class="space-y-6">
+          <!-- 4 Kartu Ringkasan Kompak (mencakup seluruh 10 metrik utama) -->
+          <div id="kpi-grid" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Inventaris</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                  <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+                </span>
+              </div>
+              <p class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
+                <span id="stat-total-barang">-</span> <span class="text-xs font-semibold text-slate-400">barang</span>
+              </p>
+              <div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500">
+                <span>Stok: <strong id="stat-stok-tersedia" class="text-slate-700">-</strong></span>
+                <span>Kategori: <strong id="stat-total-kategori" class="text-slate-700">-</strong></span>
+              </div>
+            </article>
 
-          <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Stok Tersedia</p>
-              <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3"/></svg>
-              </span>
-            </div>
-            <p id="stat-stok-tersedia" class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">-</p>
-            <p class="mt-1 text-xs text-slate-500">Total unit siap dipinjam</p>
-          </article>
+            <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Status Peminjaman</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                  <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </span>
+              </div>
+              <p class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
+                <span id="stat-barang-dipinjam">-</span> <span class="text-xs font-semibold text-slate-400">unit dipinjam</span>
+              </p>
+              <div class="mt-2 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-slate-500">
+                <span>Menunggu: <strong id="stat-menunggu" class="text-amber-700">-</strong></span>
+                <span>Disetujui: <strong id="stat-disetujui" class="text-emerald-700">-</strong></span>
+                <span>Ditolak: <strong id="stat-ditolak" class="text-red-600">-</strong></span>
+              </div>
+            </article>
 
-          <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Menunggu / Dipinjam</p>
-              <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              </span>
-            </div>
-            <p class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
-              <span id="stat-menunggu">-</span> <span class="text-sm font-semibold text-slate-400">/</span> <span id="stat-disetujui" class="text-emerald-700">-</span>
-            </p>
-            <p class="mt-1 text-xs text-slate-500">Pengajuan baru / sedang dipinjam</p>
-          </article>
+            <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengembalian &amp; Denda</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                  <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3"/></svg>
+                </span>
+              </div>
+              <p id="stat-denda" class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">-</p>
+              <p class="mt-2 text-xs text-slate-500">Total pengembalian: <strong id="stat-total-pengembalian" class="text-slate-700">-</strong> transaksi</p>
+            </article>
 
-          <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengguna &amp; Denda</p>
-              <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
-              </span>
+            <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pengguna Terdaftar</p>
+                <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+                  <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+                </span>
+              </div>
+              <p class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
+                <span id="stat-pengguna">-</span> <span class="text-xs font-semibold text-slate-400">akun</span>
+              </p>
+              <p class="mt-2 text-xs text-slate-500">Admin, Petugas &amp; Peminjam</p>
+            </article>
+          </div>
+
+          <!-- Baris Grafik -->
+          <div class="grid gap-5 lg:grid-cols-12">
+            <div class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm lg:col-span-7">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Grafik Peminjaman per Periode</h2>
+                  <p class="text-xs text-slate-500">Jumlah transaksi berdasarkan tanggal peminjaman</p>
+                </div>
+              </div>
+              <div class="relative mt-4 h-60">
+                <canvas id="chart-admin-periode"></canvas>
+                <p id="chart-periode-empty" class="hidden py-20 text-center text-xs text-slate-400">Belum ada data peminjaman untuk ditampilkan.</p>
+              </div>
             </div>
-            <p id="stat-denda" class="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">-</p>
-            <p class="mt-1 text-xs text-slate-500">Total denda (<span id="stat-pengguna">-</span> pengguna)</p>
-          </article>
+
+            <div class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm lg:col-span-5">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Statistik Status Peminjaman</h2>
+                <p class="text-xs text-slate-500">Distribusi status transaksi saat ini</p>
+              </div>
+              <div class="relative mt-4 flex h-48 items-center justify-center">
+                <canvas id="chart-admin-status"></canvas>
+                <p id="chart-status-empty" class="hidden text-center text-xs text-slate-400">Belum ada transaksi.</p>
+              </div>
+              <div id="chart-status-legend" class="mt-3 grid grid-cols-2 gap-2 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Baris Transaksi Terbaru & Aktivitas Terbaru -->
+          <div class="grid gap-5 lg:grid-cols-12">
+            <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm lg:col-span-7">
+              <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <h2 class="text-sm font-bold text-slate-900">Transaksi Peminjaman Terbaru</h2>
+                <button type="button" data-quick-nav="peminjaman" class="text-xs font-semibold text-emerald-700 hover:underline">Lihat semua</button>
+              </div>
+              <div id="dash-recent-loans" class="overflow-x-auto"></div>
+            </div>
+
+            <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm lg:col-span-5">
+              <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                <h2 class="text-sm font-bold text-slate-900">Aktivitas Terbaru</h2>
+                <button type="button" data-quick-nav="laporan" class="text-xs font-semibold text-emerald-700 hover:underline">Lihat log</button>
+              </div>
+              <div id="dash-recent-logs" class="divide-y divide-slate-100 px-5 py-2"></div>
+            </div>
+          </div>
         </section>
 
         <!-- SECTION: BARANG & BARCODE -->
-        <section id="section-barang" class="space-y-4">
-          <div class="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-            <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div class="grid flex-1 gap-3 sm:grid-cols-3">
+        <section id="section-barang" class="hidden space-y-3">
+          <!-- USB Barcode Scanner Bar -->
+          <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5 shadow-sm">
+            <form id="barang-scanner-form" class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex flex-1 items-center gap-2.5">
+                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-white shadow-sm">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.25h1.5v1.5h-1.5v-1.5zm3 0h1.5v1.5h-1.5v-1.5zm0 3h1.5v1.5h-1.5v-1.5zm-3 0h1.5v1.5h-1.5v-1.5zm3-1.5h3v3h-3v-3z"/></svg>
+                </span>
+                <label for="barang-scanner-input" class="hidden shrink-0 text-[11px] font-bold uppercase tracking-wider text-emerald-900 md:block">Scanner USB</label>
+                <input id="barang-scanner-input" type="text" placeholder="Arahkan scanner USB atau ketik kode/barcode lalu tekan Enter..." class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+              </div>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-emerald-900 select-none">
+                  <input id="scanner-autofocus" type="checkbox" class="h-3.5 w-3.5 rounded border-emerald-300 text-emerald-700 focus:ring-emerald-600">
+                  Fokus otomatis
+                </label>
+                <button type="submit" class="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Cari Barcode</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Search & Filter Barang -->
+          <div class="rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm">
+            <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+              <div class="grid flex-1 gap-2.5 sm:grid-cols-3">
                 <div class="relative">
                   <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                   </span>
-                  <input id="barang-search" type="search" placeholder="Cari nama, kode, atau barcode..." class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                  <input id="barang-search" type="search" placeholder="Cari nama, kode, atau barcode..." class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-1.5 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
                 </div>
-                <select id="barang-filter-kategori" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                <select id="barang-filter-kategori" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
                   <option value="">Semua Kategori</option>
                 </select>
-                <select id="barang-filter-kondisi" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+                <select id="barang-filter-kondisi" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
                   <option value="">Semua Kondisi</option>
                   <option value="baik">Baik</option>
                   <option value="rusak ringan">Rusak Ringan</option>
@@ -354,18 +442,18 @@
                 </select>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button id="btn-scan-mobile" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:hidden">
-                  Cek Barcode
+                <button id="btn-reset-barang" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
+                  Reset Filter
                 </button>
-                <button id="btn-refresh-barang" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+                <button id="btn-refresh-barang" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
+                  <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
                   Muat Ulang
                 </button>
               </div>
             </div>
           </div>
 
-          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -389,17 +477,22 @@
 
         <!-- SECTION: KATEGORI -->
         <section id="section-kategori" class="hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Daftar Kategori Barang</h2>
-              <p class="text-xs text-slate-500">Kelompokkan peralatan agar mudah dicari dan difilter.</p>
+          <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-1 flex-wrap items-center gap-2.5">
+              <div class="relative flex-1 min-w-[220px]">
+                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                </span>
+                <input id="kategori-search" type="search" placeholder="Cari nama kategori atau deskripsi..." class="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20">
+              </div>
+              <button id="btn-reset-kategori" type="button" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Reset Filter</button>
             </div>
-            <button id="btn-add-kategori" type="button" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800">
+            <button id="btn-add-kategori" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800">
               <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
               Tambah Kategori
             </button>
           </div>
-          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -413,12 +506,13 @@
                 <tbody id="kategori-tbody" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
+            <div id="kategori-footer" class="border-t border-slate-100 px-5 py-3 text-xs text-slate-500"></div>
           </div>
         </section>
 
         <!-- SECTION: PEMINJAMAN -->
         <section id="section-peminjaman" class="hidden space-y-4">
-          <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
             <div class="flex flex-wrap items-center gap-2">
               <input id="peminjaman-search" type="search" placeholder="Cari peminjam atau barang..." class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm sm:w-64 focus:border-emerald-600 focus:bg-white focus:outline-none">
               <select id="peminjaman-status" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none">
@@ -429,9 +523,12 @@
                 <option value="dikembalikan">Dikembalikan</option>
               </select>
             </div>
-            <button id="btn-refresh-peminjaman" type="button" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Muat Ulang</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-reset-peminjaman" type="button" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Reset Filter</button>
+              <button id="btn-refresh-peminjaman" type="button" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Muat Ulang</button>
+            </div>
           </div>
-          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -453,15 +550,39 @@
         </section>
 
         <!-- SECTION: PENGEMBALIAN -->
-        <section id="section-pengembalian" class="hidden space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Riwayat Pengembalian Barang</h2>
-              <p class="text-xs text-slate-500">Proses pengembalian dari tab Peminjaman (status disetujui) atau lihat denda keterlambatan di sini.</p>
+        <section id="section-pengembalian" class="hidden space-y-5">
+          <!-- Daftar Peminjaman Belum Dikembalikan -->
+          <div class="overflow-hidden rounded-2xl border border-blue-200/80 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 bg-blue-50/40 px-5 py-4">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Peminjaman Belum Dikembalikan</h2>
+                <p class="text-xs text-slate-500">Daftar transaksi berstatus <span class="font-semibold text-blue-700">Disetujui</span> yang menunggu proses pengembalian.</p>
+              </div>
+              <button id="btn-refresh-pengembalian" type="button" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Muat Ulang</button>
             </div>
-            <button id="btn-refresh-pengembalian" type="button" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Muat Ulang</button>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="px-5 py-3">ID</th>
+                    <th class="px-4 py-3">Peminjam</th>
+                    <th class="px-4 py-3">Barang</th>
+                    <th class="px-4 py-3">Jatuh Tempo</th>
+                    <th class="px-4 py-3">Status Waktu</th>
+                    <th class="px-5 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="pengembalian-pending-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
           </div>
-          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+
+          <!-- Riwayat Pengembalian -->
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div class="border-b border-slate-100 px-5 py-4">
+              <h2 class="text-sm font-bold text-slate-900">Riwayat Pengembalian Barang</h2>
+              <p class="text-xs text-slate-500">Transaksi pengembalian yang telah selesai beserta kondisi barang dan denda keterlambatan.</p>
+            </div>
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -478,12 +599,13 @@
                 <tbody id="pengembalian-tbody" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
+            <div id="pengembalian-pagination" class="flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500"></div>
           </div>
         </section>
 
         <!-- SECTION: PENGGUNA -->
         <section id="section-pengguna" class="hidden space-y-4">
-          <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5 lg:flex-row lg:items-center lg:justify-between">
             <div class="grid flex-1 gap-2.5 sm:grid-cols-3">
               <input id="users-search" type="search" placeholder="Cari nama, username, telp..." class="rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none">
               <select id="users-filter-role" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm focus:border-emerald-600 focus:bg-white focus:outline-none">
@@ -498,12 +620,15 @@
                 <option value="nonaktif">Nonaktif</option>
               </select>
             </div>
-            <button id="btn-add-user" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800">
-              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-              Tambah Pengguna
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-reset-users" type="button" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Reset Filter</button>
+              <button id="btn-add-user" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                Tambah Pengguna
+              </button>
+            </div>
           </div>
-          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -519,29 +644,49 @@
                 <tbody id="users-tbody" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
+            <div id="users-pagination" class="flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500"></div>
           </div>
         </section>
 
         <!-- SECTION: LAPORAN & LOG -->
-        <section id="section-laporan" class="hidden space-y-4">
-          <div class="no-print space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+        <section id="section-laporan" class="report-print-root hidden space-y-4">
+          <!-- Header khusus cetak (otomatis tampil saat print) -->
+          <div id="report-print-header" class="report-print-only border-b-2 border-slate-800 pb-3">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-800">Sistem Informasi Peminjaman Alat dan Barang — Inventaris Sekolah</p>
+            <h2 id="print-report-title" class="mt-1 text-lg font-extrabold text-slate-900">Laporan Peminjaman</h2>
+            <div class="mt-1 flex flex-wrap justify-between gap-2 text-xs text-slate-600">
+              <span id="print-report-period">Periode: Semua Periode</span>
+              <span id="print-report-date">Tanggal cetak: -</span>
+            </div>
+          </div>
+
+          <div class="no-print space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap gap-2">
                 <button type="button" data-report-tab="peminjaman" class="report-tab-btn rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white">Peminjaman</button>
-                <button type="button" data-report-tab="pengembalian" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Pengembalian &amp; Denda</button>
-                <button type="button" data-report-tab="inventaris" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Inventaris Barang</button>
+                <button type="button" data-report-tab="pengembalian" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Pengembalian</button>
+                <button type="button" data-report-tab="inventaris" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Inventaris</button>
                 <button type="button" data-report-tab="terlambat" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Keterlambatan</button>
+                <button type="button" data-report-tab="denda" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Denda</button>
                 <button type="button" data-report-tab="aktivitas" class="report-tab-btn rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200">Log Aktivitas</button>
               </div>
-              <button id="btn-print-report" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"/></svg>
-                Cetak Laporan
-              </button>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-export-report-csv" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">
+                  Export Excel/CSV
+                </button>
+                <button id="btn-print-report" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z"/></svg>
+                  Cetak Laporan
+                </button>
+              </div>
             </div>
-            <div class="grid gap-2.5 sm:grid-cols-4">
-              <input id="report-search" type="search" placeholder="Cari peminjam, barang, aktivitas..." class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
-              <input id="report-start" type="date" title="Dari tanggal" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
-              <input id="report-end" type="date" title="Sampai tanggal" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
+            <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+              <input id="report-search" type="search" placeholder="Cari peminjam, barang, kode..." class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
+              <input id="report-start" type="date" title="Tanggal awal" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
+              <input id="report-end" type="date" title="Tanggal akhir" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
+              <select id="report-peminjam" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
+                <option value="">Semua Peminjam</option>
+              </select>
               <select id="report-status" class="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs focus:border-emerald-600 focus:bg-white focus:outline-none">
                 <option value="">Semua Status</option>
                 <option value="menunggu">Menunggu</option>
@@ -549,18 +694,123 @@
                 <option value="ditolak">Ditolak</option>
                 <option value="dikembalikan">Dikembalikan</option>
               </select>
+              <button id="btn-reset-report" type="button" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Reset Filter</button>
             </div>
           </div>
-          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-            <div id="laporan-container" class="overflow-x-auto p-2"></div>
+
+          <!-- Ringkasan Hasil Laporan -->
+          <div id="laporan-summary" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
+
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div id="laporan-container" class="overflow-x-auto"></div>
+            <div id="laporan-pagination" class="no-print flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500"></div>
+          </div>
+        </section>
+
+        <!-- SECTION: BACKUP & RESTORE DATABASE -->
+        <section id="section-database" class="hidden space-y-5">
+          <div class="grid gap-5 lg:grid-cols-2">
+            <!-- Card Backup -->
+            <div class="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                      <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    </span>
+                    <div>
+                      <h2 class="text-base font-bold text-slate-900">Backup Database</h2>
+                      <p class="text-xs text-slate-500">Ekspor cadangan penuh ke file <code class="font-mono text-emerald-700">.sql</code></p>
+                    </div>
+                  </div>
+                  <span id="db-name-badge" class="rounded-full bg-emerald-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-600/20">db_peminjaman_barang</span>
+                </div>
+                <p class="mt-4 text-sm leading-relaxed text-slate-600">
+                  Mencakup seluruh tabel, data transaksi, <em>triggers</em>, dan <em>views</em> (tanpa mengganggu <em>functions</em> &amp; <em>stored procedures</em> yang sudah terpasang). File backup tersimpan aman di server dan dapat diunduh kapan saja.
+                </p>
+              </div>
+              <div class="mt-5 flex flex-wrap gap-2.5 pt-2">
+                <button id="btn-backup-download" type="button" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60 sm:text-sm">
+                  <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                  <span>Buat &amp; Unduh Backup (.sql)</span>
+                </button>
+                <button id="btn-backup-create" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:text-sm">
+                  <span>Simpan Snapshot di Server</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card Restore -->
+            <div class="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
+              <div>
+                <div class="flex items-center gap-3">
+                  <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+                  </span>
+                  <div>
+                    <h2 class="text-base font-bold text-slate-900">Restore Database</h2>
+                    <p class="text-xs text-slate-500">Pulihkan database dari file backup <code class="font-mono text-amber-700">.sql</code> (maks. 10 MB)</p>
+                  </div>
+                </div>
+
+                <form id="form-restore-db" class="mt-4 space-y-3">
+                  <label for="restore-sql-file" class="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center transition hover:border-emerald-400 hover:bg-emerald-50/30">
+                    <svg class="h-7 w-7 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12l-3-3m0 0l-3 3m3-3v6m-1.5-15H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    <span id="restore-file-label" class="mt-2 text-xs font-semibold text-slate-700">Klik untuk memilih file .sql</span>
+                    <span class="mt-0.5 text-[11px] text-slate-400">Hanya file SQL teks (.sql), maksimal 10 MB</span>
+                    <input id="restore-sql-file" name="sql_file" type="file" accept=".sql" class="hidden">
+                  </label>
+                  <p class="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                    <strong>Keamanan:</strong> Sistem otomatis membuat snapshot <code class="font-mono">backup_pre_restore</code> sebelum menimpa database.
+                  </p>
+                  <button id="btn-restore-upload" type="submit" disabled class="w-full rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm">
+                    Restore dari File SQL
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Riwayat Backup di Server -->
+          <div class="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Riwayat Backup di Server</h3>
+                <p class="text-xs text-slate-500">Daftar file cadangan yang tersimpan di <code class="font-mono">storage/backups/</code>.</p>
+              </div>
+              <button id="btn-refresh-backups" type="button" class="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Muat Ulang</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="px-5 py-3.5">Nama File Backup</th>
+                    <th class="px-4 py-3.5">Ukuran</th>
+                    <th class="px-4 py-3.5">Waktu Dibuat</th>
+                    <th class="px-5 py-3.5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="backups-tbody" class="divide-y divide-slate-100">
+                  <tr><td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">Memuat riwayat backup...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </main>
+
+      <!-- FOOTER -->
+      <footer class="border-t border-slate-200/80 bg-white px-4 py-3.5 text-xs text-slate-500 sm:px-6 lg:px-8">
+        <div class="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row">
+          <p class="font-medium text-slate-600">Sistem Informasi Peminjaman Alat dan Barang</p>
+          <p>&copy; 2026 Inventaris Sekolah &middot; <span class="font-mono text-slate-400">v1.0.0</span></p>
+        </div>
+      </footer>
     </div>
   </div>
 
   <!-- MODAL: TAMBAH / EDIT BARANG + LIVE BARCODE -->
-  <div id="modal-barang" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-barang" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-7">
       <div class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
         <div>
@@ -640,7 +890,7 @@
   </div>
 
   <!-- MODAL: PREVIEW, CETAK & DOWNLOAD BARCODE -->
-  <div id="modal-barcode-label" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-barcode-label" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
         <h3 class="text-base font-bold text-slate-900">Label Barcode Barang</h3>
@@ -664,7 +914,7 @@
   </div>
 
   <!-- MODAL: KATEGORI -->
-  <div id="modal-kategori" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-kategori" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
         <h3 id="modal-kategori-title" class="text-base font-bold text-slate-900">Tambah Kategori</h3>
@@ -691,34 +941,71 @@
   </div>
 
   <!-- MODAL: TOLAK PEMINJAMAN -->
-  <div id="modal-tolak" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-tolak" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
       <h3 class="text-base font-bold text-slate-900">Tolak Pengajuan Peminjaman</h3>
-      <p class="mt-1 text-xs text-slate-500">Berikan alasan penolakan yang jelas untuk peminjam.</p>
+      <p class="mt-1 text-xs text-slate-500">Alasan penolakan bersifat opsional dan dapat dikosongkan.</p>
       <form id="form-tolak" class="mt-4 space-y-4">
         <input type="hidden" id="tolak-id">
-        <textarea id="tolak-catatan" required maxlength="255" rows="3" placeholder="Contoh: Barang sedang dalam perawatan rutin." class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-rose-500 focus:outline-none"></textarea>
+        <textarea id="tolak-catatan" maxlength="255" rows="3" placeholder="Alasan penolakan (opsional), misal: Barang sedang dalam perawatan rutin." class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-rose-500 focus:outline-none"></textarea>
         <div class="flex justify-end gap-2">
           <button type="button" data-close-modal="modal-tolak" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Batal</button>
-          <button type="submit" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">Tolak Peminjaman</button>
+          <button id="btn-save-tolak" type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60">Tolak Peminjaman</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- MODAL: DETAIL PEMINJAMAN -->
+  <div id="modal-detail-peminjaman" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Detail Transaksi Peminjaman</p>
+          <h3 id="dp-title" class="mt-0.5 text-lg font-bold text-slate-900">-</h3>
+        </div>
+        <button type="button" data-close-modal="modal-detail-peminjaman" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Peminjam</dt><dd id="dp-peminjam" class="mt-0.5 font-bold text-slate-900">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Status</dt><dd id="dp-status" class="mt-1">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Barang</dt><dd id="dp-barang" class="mt-0.5 font-semibold text-slate-800">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Jumlah</dt><dd id="dp-jumlah" class="mt-0.5 font-bold text-slate-900">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Tgl Pinjam</dt><dd id="dp-tgl-pinjam" class="mt-0.5 text-xs font-semibold text-slate-700">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Rencana Kembali</dt><dd id="dp-tgl-rencana" class="mt-0.5 text-xs font-semibold text-slate-700">-</dd></div>
+        <div class="col-span-2 rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Petugas &amp; Catatan</dt><dd id="dp-catatan" class="mt-0.5 text-xs text-slate-600">-</dd></div>
+        <div id="dp-return-box" class="col-span-2 hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+          <dt class="text-[11px] font-semibold uppercase text-emerald-800">Informasi Pengembalian</dt>
+          <dd id="dp-return-info" class="mt-1 text-xs text-slate-700">-</dd>
+        </div>
+      </dl>
+      <div id="dp-actions" class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4"></div>
+    </div>
+  </div>
+
   <!-- MODAL: PROSES PENGEMBALIAN -->
-  <div id="modal-pengembalian" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-pengembalian" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-      <h3 class="text-base font-bold text-slate-900">Proses Pengembalian Barang</h3>
-      <p id="kembali-info" class="mt-1 text-xs text-slate-500">-</p>
-      <form id="form-pengembalian" class="mt-4 space-y-4">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Proses Pengembalian Barang</h3>
+          <p id="kembali-info" class="mt-0.5 text-xs text-slate-500">-</p>
+        </div>
+        <button type="button" data-close-modal="modal-pengembalian" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="kembali-detail-box" class="mt-3.5 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"></div>
+      <form id="form-pengembalian" class="mt-4 space-y-3.5">
         <input type="hidden" id="kembali-id">
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Tanggal Kembali *</label>
+          <label for="kembali-tgl" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Tanggal Kembali *</label>
           <input id="kembali-tgl" type="date" required class="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:outline-none">
         </div>
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Kondisi Barang Saat Kembali *</label>
+          <label for="kembali-kondisi" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Kondisi Barang Saat Kembali *</label>
           <select id="kembali-kondisi" class="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-emerald-600 focus:outline-none">
             <option value="baik">Baik</option>
             <option value="rusak ringan">Rusak Ringan</option>
@@ -726,19 +1013,21 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Catatan</label>
-          <textarea id="kembali-catatan" rows="2" maxlength="255" placeholder="Opsional..." class="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-emerald-600 focus:outline-none"></textarea>
+          <label for="kembali-catatan" class="block text-xs font-semibold uppercase tracking-wider text-slate-600">Catatan</label>
+          <textarea id="kembali-catatan" rows="2" maxlength="255" placeholder="Kondisi kelengkapan atau catatan pengembalian..." class="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-emerald-600 focus:outline-none"></textarea>
         </div>
-        <div class="flex justify-end gap-2">
+        <!-- Estimasi keterlambatan & denda -->
+        <div id="kembali-fine-box" class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700"></div>
+        <div class="flex justify-end gap-2 pt-1">
           <button type="button" data-close-modal="modal-pengembalian" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600">Batal</button>
-          <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Simpan Pengembalian</button>
+          <button id="btn-save-kembali" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">Konfirmasi Pengembalian</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- MODAL: TAMBAH / EDIT USER -->
-  <div id="modal-user" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-user" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
         <h3 id="modal-user-title" class="text-base font-bold text-slate-900">Tambah Pengguna</h3>
@@ -791,8 +1080,100 @@
     </div>
   </div>
 
+  <!-- MODAL: DETAIL BARANG -->
+  <div id="modal-detail-barang" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Detail Barang</p>
+          <h3 id="detail-barang-nama" class="mt-0.5 text-lg font-bold text-slate-900">-</h3>
+        </div>
+        <button type="button" data-close-modal="modal-detail-barang" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="mt-4 space-y-4">
+        <div class="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
+          <svg id="detail-barang-svg" class="max-h-16 max-w-full"></svg>
+          <p id="detail-barang-barcode" class="mt-1 font-mono text-xs font-semibold text-slate-600">-</p>
+        </div>
+        <dl class="grid grid-cols-2 gap-3 text-sm">
+          <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Kode Barang</dt><dd id="detail-barang-kode" class="mt-0.5 font-mono font-bold text-slate-800">-</dd></div>
+          <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Kategori</dt><dd id="detail-barang-kategori" class="mt-0.5 font-semibold text-slate-800">-</dd></div>
+          <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Stok Tersedia</dt><dd id="detail-barang-stok" class="mt-0.5 font-bold text-slate-900">-</dd></div>
+          <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Kondisi</dt><dd id="detail-barang-kondisi" class="mt-0.5">-</dd></div>
+        </dl>
+        <div class="rounded-xl bg-slate-50 p-3 text-sm">
+          <p class="text-[11px] font-semibold uppercase text-slate-400">Keterangan</p>
+          <p id="detail-barang-ket" class="mt-1 text-slate-600">-</p>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+        <button id="detail-barang-btn-label" type="button" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Label Barcode</button>
+        <button id="detail-barang-btn-edit" type="button" class="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Edit Barang</button>
+        <button type="button" data-close-modal="modal-detail-barang" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETAIL KATEGORI -->
+  <div id="modal-detail-kategori" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Detail Kategori</p>
+          <h3 id="detail-kat-nama" class="mt-0.5 text-lg font-bold text-slate-900">-</h3>
+        </div>
+        <button type="button" data-close-modal="modal-detail-kategori" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="mt-4 space-y-3 text-sm">
+        <div class="rounded-xl bg-slate-50 p-3.5">
+          <p class="text-[11px] font-semibold uppercase text-slate-400">Jumlah Barang Terdaftar</p>
+          <p id="detail-kat-jumlah" class="mt-0.5 text-lg font-extrabold text-emerald-700">0 barang</p>
+        </div>
+        <div class="rounded-xl bg-slate-50 p-3.5">
+          <p class="text-[11px] font-semibold uppercase text-slate-400">Deskripsi</p>
+          <p id="detail-kat-desk" class="mt-1 text-slate-600">-</p>
+        </div>
+      </div>
+      <div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+        <button id="detail-kat-btn-items" type="button" class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Lihat Barang</button>
+        <button id="detail-kat-btn-edit" type="button" class="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Edit Kategori</button>
+        <button type="button" data-close-modal="modal-detail-kategori" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DETAIL PENGGUNA -->
+  <div id="modal-detail-user" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3.5">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Detail Pengguna</p>
+          <h3 id="detail-usr-nama" class="mt-0.5 text-lg font-bold text-slate-900">-</h3>
+        </div>
+        <button type="button" data-close-modal="modal-detail-user" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Username</dt><dd id="detail-usr-username" class="mt-0.5 font-mono font-bold text-slate-800">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">No. Telepon</dt><dd id="detail-usr-telp" class="mt-0.5 font-semibold text-slate-800">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Role</dt><dd id="detail-usr-role" class="mt-1">-</dd></div>
+        <div class="rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Status</dt><dd id="detail-usr-status" class="mt-1">-</dd></div>
+        <div class="col-span-2 rounded-xl bg-slate-50 p-3"><dt class="text-[11px] font-semibold uppercase text-slate-400">Terdaftar Sejak</dt><dd id="detail-usr-created" class="mt-0.5 font-mono text-xs text-slate-600">-</dd></div>
+      </dl>
+      <div class="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
+        <button id="detail-usr-btn-edit" type="button" class="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Edit Pengguna</button>
+        <button type="button" data-close-modal="modal-detail-user" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: KONFIRMASI HAPUS -->
-  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
     <div class="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
       <h3 id="confirm-title" class="text-base font-bold text-slate-900">Konfirmasi Hapus</h3>
       <p id="confirm-message" class="mt-2 text-sm text-slate-600">Apakah Anda yakin ingin menghapus data ini?</p>
@@ -803,7 +1184,10 @@
     </div>
   </div>
 
-  <script src="assets/js/api.js"></script>
-  <script src="assets/js/admin.js"></script>
+  <script src="assets/js/api.js?v=20261209"></script>
+  <script src="assets/js/ui.js?v=20261209-7"></script>
+  <script src="assets/js/layout.js?v=20261209"></script>
+  <script src="assets/js/admin.js?v=20261209-7"></script>
+  <script src="assets/js/chatbot.js?v=20261209-9"></script>
 </body>
 </html>

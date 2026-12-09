@@ -1,7 +1,13 @@
 (() => {
   const token = localStorage.getItem('api_token');
-  const currentUser = JSON.parse(localStorage.getItem('current_user') || 'null');
-  if (!token || !currentUser) {
+  let currentUser = null;
+  try {
+    currentUser = JSON.parse(localStorage.getItem('current_user') || 'null');
+  } catch {
+    localStorage.removeItem('api_token');
+    localStorage.removeItem('current_user');
+  }
+  if (!token || !currentUser || typeof currentUser !== 'object') {
     window.location.replace('login.html');
     return;
   }
@@ -29,21 +35,27 @@
     section: 'barang',
     barangPage: 1,
     peminjamanPage: 1,
+    pengembalianPage: 1,
+    usersPage: 1,
     reportType: 'peminjaman',
     categories: [],
     barangCache: new Map(),
     kategoriCache: new Map(),
     userCache: new Map(),
+    peminjamanCache: new Map(),
+    activeReturnLoan: null,
     activeLabelItem: null,
   };
 
   const SECTION_META = {
-    barang: { title: 'Inventaris Barang & Barcode', subtitle: 'Kelola stok, tambah barang baru, generate dan cetak label barcode.' },
-    kategori: { title: 'Manajemen Kategori', subtitle: 'Atur kategori inventaris agar pencarian dan laporan lebih rapi.' },
-    peminjaman: { title: 'Transaksi Peminjaman', subtitle: 'Setujui, tolak, atau proses pengembalian transaksi peminjaman.' },
-    pengembalian: { title: 'Riwayat Pengembalian', subtitle: 'Pantau barang yang telah kembali beserta keterlambatan dan denda.' },
-    pengguna: { title: 'Manajemen Pengguna', subtitle: 'Tambah dan kelola akun Admin, Petugas, maupun Peminjam.' },
-    laporan: { title: 'Laporan & Log Aktivitas', subtitle: 'Tinjau laporan peminjaman, inventaris, keterlambatan, dan log sistem.' },
+    dashboard: { title: 'Dashboard Admin', subtitle: 'Ringkasan statistik inventaris, grafik peminjaman, dan aktivitas terbaru.', breadcrumb: ['Admin', 'Utama', 'Dashboard'] },
+    barang: { title: 'Inventaris Barang & Barcode', subtitle: 'Kelola stok, tambah barang baru, generate dan cetak label barcode.', breadcrumb: ['Admin', 'Inventaris', 'Barang & Barcode'] },
+    kategori: { title: 'Manajemen Kategori', subtitle: 'Atur kategori inventaris agar pencarian dan laporan lebih rapi.', breadcrumb: ['Admin', 'Inventaris', 'Kategori'] },
+    peminjaman: { title: 'Transaksi Peminjaman', subtitle: 'Setujui, tolak, atau proses pengembalian transaksi peminjaman.', breadcrumb: ['Admin', 'Transaksi', 'Peminjaman'] },
+    pengembalian: { title: 'Riwayat Pengembalian', subtitle: 'Pantau barang yang telah kembali beserta keterlambatan dan denda.', breadcrumb: ['Admin', 'Transaksi', 'Pengembalian'] },
+    pengguna: { title: 'Manajemen Pengguna', subtitle: 'Tambah dan kelola akun Admin, Petugas, maupun Peminjam.', breadcrumb: ['Admin', 'Sistem', 'Pengguna'] },
+    laporan: { title: 'Laporan & Log Aktivitas', subtitle: 'Tinjau laporan peminjaman, inventaris, keterlambatan, dan log sistem.', breadcrumb: ['Admin', 'Sistem', 'Laporan & Log'] },
+    database: { title: 'Backup & Restore Database', subtitle: 'Buat cadangan penuh database (.sql) dan pulihkan data secara aman.', breadcrumb: ['Admin', 'Sistem', 'Backup & Restore'] },
   };
 
   // Helpers
@@ -95,11 +107,13 @@
     el.classList.remove('flex');
   }
 
-  function confirmAction(title, message, onConfirm) {
+  function confirmAction(title, message, onConfirm, opts = {}) {
     document.getElementById('confirm-title').textContent = title;
     document.getElementById('confirm-message').textContent = message;
     const okBtn = document.getElementById('confirm-ok-btn');
     const newBtn = okBtn.cloneNode(true);
+    newBtn.textContent = opts.okText || 'Ya, Hapus';
+    newBtn.className = opts.okClass || 'rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700';
     okBtn.parentNode.replaceChild(newBtn, okBtn);
     newBtn.addEventListener('click', async () => {
       newBtn.disabled = true;
@@ -177,14 +191,7 @@
   }
 
   function badgeStatusPinjam(status) {
-    const map = {
-      menunggu: 'bg-amber-50 text-amber-700 ring-amber-600/20',
-      disetujui: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-      ditolak: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-      dikembalikan: 'bg-slate-100 text-slate-700 ring-slate-600/20',
-    };
-    const cls = map[status] || 'bg-slate-100 text-slate-700 ring-slate-500/20';
-    return `<span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1 ${cls}">${escapeHtml(status)}</span>`;
+    return UI.badgeStatusPinjam(status);
   }
 
   function renderPagination(elId, pagination, onPage) {
@@ -206,40 +213,69 @@
     container.querySelector('[data-pg-next]')?.addEventListener('click', () => onPage(page + 1));
   }
 
-  // Sidebar & Profil
-  function initShell() {
-    const nama = currentUser.nama_lengkap || currentUser.username || 'Admin';
-    document.getElementById('admin-name').textContent = nama;
-    document.getElementById('admin-role').textContent = currentUser.role;
-    const initials = nama.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || 'AD';
-    document.getElementById('admin-avatar').textContent = initials;
+  function renderActionMenu(items) {
+    return `
+      <div class="relative inline-block text-left" data-action-menu>
+        <button type="button" data-action-toggle class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-slate-50">
+          <span>Aksi</span>
+          <svg class="h-3.5 w-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </button>
+        <div data-action-panel class="absolute right-0 z-30 mt-1.5 hidden w-44 rounded-xl border border-slate-200 bg-white p-1.5 text-left shadow-lg">
+          ${items.map((it) => `
+            <button type="button" ${it.attr} class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${it.danger ? 'text-red-600 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-50'}">
+              ${escapeHtml(it.label)}
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
 
-    const sidebar = document.getElementById('admin-sidebar');
-    const backdrop = document.getElementById('sidebar-backdrop');
-    const toggleSidebar = (open) => {
-      sidebar.classList.toggle('-translate-x-full', !open);
-      backdrop.classList.toggle('hidden', !open);
-    };
-    document.getElementById('open-sidebar')?.addEventListener('click', () => toggleSidebar(true));
-    document.getElementById('close-sidebar')?.addEventListener('click', () => toggleSidebar(false));
-    backdrop?.addEventListener('click', () => toggleSidebar(false));
-
-    document.querySelectorAll('.nav-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        switchSection(btn.dataset.section);
-        toggleSidebar(false);
-      });
+  function closeAllActionMenus(exceptPanel = null) {
+    document.querySelectorAll('[data-action-panel]').forEach((p) => {
+      if (p !== exceptPanel) p.classList.add('hidden');
     });
+  }
 
-    document.getElementById('logout-btn')?.addEventListener('click', async () => {
-      try { await api('/logout', { method: 'POST' }); } catch {}
-      localStorage.removeItem('api_token');
-      localStorage.removeItem('current_user');
-      window.location.replace('login.html');
+  document.addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-action-toggle]');
+    if (toggle) {
+      e.stopPropagation();
+      const panel = toggle.parentElement?.querySelector('[data-action-panel]');
+      const willOpen = panel?.classList.contains('hidden');
+      closeAllActionMenus(panel);
+      panel?.classList.toggle('hidden', !willOpen);
+      return;
+    }
+    if (!e.target.closest('[data-action-panel]')) {
+      closeAllActionMenus();
+    }
+  });
+
+  // Sidebar & Profil (dikelola oleh AppLayout bersama)
+  let layoutCtrl = null;
+  let periodChart = null;
+  let statusChart = null;
+  function initShell() {
+    layoutCtrl = AppLayout.init({
+      user: currentUser,
+      allowedSections: Object.keys(SECTION_META),
+      defaultSection: 'dashboard',
+      onNavigate: (sec) => switchSection(sec),
+      onLogout: async () => {
+        try { await api('/logout', { method: 'POST' }); } catch {}
+        localStorage.removeItem('api_token');
+        localStorage.removeItem('current_user');
+        window.location.replace('login.html');
+      },
     });
 
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
       btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+
+    document.querySelectorAll('[data-quick-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => layoutCtrl.navigate(btn.dataset.quickNav, { push: true }));
     });
   }
 
@@ -252,39 +288,185 @@
       }`;
     });
 
-    ['barang', 'kategori', 'peminjaman', 'pengembalian', 'pengguna', 'laporan'].forEach((name) => {
+    ['dashboard', 'barang', 'kategori', 'peminjaman', 'pengembalian', 'pengguna', 'laporan', 'database'].forEach((name) => {
       document.getElementById(`section-${name}`)?.classList.toggle('hidden', name !== section);
     });
 
-    const meta = SECTION_META[section] || SECTION_META.barang;
-    document.getElementById('page-title').textContent = meta.title;
-    document.getElementById('page-subtitle').textContent = meta.subtitle;
+    const meta = SECTION_META[section] || SECTION_META.dashboard;
+    AppLayout.setHeader(meta);
 
-    if (section === 'barang') loadBarang();
+    if (section === 'dashboard') loadStats();
+    if (section === 'barang') {
+      loadBarang();
+      if (document.getElementById('scanner-autofocus')?.checked) {
+        setTimeout(() => document.getElementById('barang-scanner-input')?.focus(), 80);
+      }
+    }
     if (section === 'kategori') loadKategori();
     if (section === 'peminjaman') loadPeminjaman();
     if (section === 'pengembalian') loadPengembalian();
     if (section === 'pengguna') loadUsers();
     if (section === 'laporan') loadLaporan(state.reportType);
+    if (section === 'database') loadBackups();
   }
 
-  // Dashboard stats
+  // Dashboard stats, charts, recent transactions & activity feed
+  function renderAdminCharts(charts) {
+    const periode = charts?.periode || [];
+    const st = charts?.status || {};
+
+    const pCanvas = document.getElementById('chart-admin-periode');
+    const pEmpty = document.getElementById('chart-periode-empty');
+    if (periodChart) { periodChart.destroy(); periodChart = null; }
+    if (pCanvas && pEmpty) {
+      if (!periode.length || typeof window.Chart !== 'function') {
+        pCanvas.classList.add('hidden');
+        pEmpty.classList.remove('hidden');
+      } else {
+        pCanvas.classList.remove('hidden');
+        pEmpty.classList.add('hidden');
+        periodChart = new window.Chart(pCanvas, {
+          type: 'bar',
+          data: {
+            labels: periode.map((r) => r.label),
+            datasets: [{
+              label: 'Jumlah Peminjaman',
+              data: periode.map((r) => Number(r.total || 0)),
+              backgroundColor: '#047857',
+              hoverBackgroundColor: '#065f46',
+              borderRadius: 8,
+              maxBarThickness: 36,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { beginAtZero: true, ticks: { precision: 0, color: '#64748b' }, grid: { color: '#f1f5f9' } },
+              x: { ticks: { color: '#64748b' }, grid: { display: false } },
+            },
+          },
+        });
+      }
+    }
+
+    const sCanvas = document.getElementById('chart-admin-status');
+    const sEmpty = document.getElementById('chart-status-empty');
+    const sLegend = document.getElementById('chart-status-legend');
+    const statusItems = [
+      { key: 'menunggu', label: 'Menunggu', color: '#d97706', val: Number(st.menunggu || 0) },
+      { key: 'disetujui', label: 'Disetujui', color: '#2563eb', val: Number(st.disetujui || 0) },
+      { key: 'ditolak', label: 'Ditolak', color: '#dc2626', val: Number(st.ditolak || 0) },
+      { key: 'dikembalikan', label: 'Dikembalikan', color: '#16a34a', val: Number(st.dikembalikan || 0) },
+    ];
+    const totalSt = statusItems.reduce((acc, i) => acc + i.val, 0);
+
+    if (sLegend) {
+      sLegend.innerHTML = statusItems.map((i) => `
+        <div class="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5">
+          <span class="flex items-center gap-2 text-slate-600"><span class="h-2.5 w-2.5 rounded-full" style="background:${i.color}"></span>${i.label}</span>
+          <strong class="font-bold text-slate-900">${i.val}</strong>
+        </div>
+      `).join('');
+    }
+
+    if (statusChart) { statusChart.destroy(); statusChart = null; }
+    if (sCanvas && sEmpty) {
+      if (!totalSt || typeof window.Chart !== 'function') {
+        sCanvas.classList.add('hidden');
+        sEmpty.classList.remove('hidden');
+      } else {
+        sCanvas.classList.remove('hidden');
+        sEmpty.classList.add('hidden');
+        statusChart = new window.Chart(sCanvas, {
+          type: 'doughnut',
+          data: {
+            labels: statusItems.map((i) => i.label),
+            datasets: [{
+              data: statusItems.map((i) => i.val),
+              backgroundColor: statusItems.map((i) => i.color),
+              borderWidth: 2,
+              borderColor: '#ffffff',
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: { legend: { display: false } },
+          },
+        });
+      }
+    }
+  }
+
   async function loadStats() {
     try {
       const res = await api('/dashboard');
       const s = res.data?.statistics || {};
-      document.getElementById('stat-total-barang').textContent = Number(s.total_barang || 0).toLocaleString('id-ID');
-      document.getElementById('stat-stok-tersedia').textContent = Number(s.stok_tersedia || 0).toLocaleString('id-ID');
-      document.getElementById('stat-menunggu').textContent = Number(s.menunggu || 0).toLocaleString('id-ID');
-      document.getElementById('stat-disetujui').textContent = Number(s.disetujui || 0).toLocaleString('id-ID');
-      document.getElementById('stat-denda').textContent = formatRupiah(s.total_denda || 0);
-      document.getElementById('stat-pengguna').textContent = Number(s.total_pengguna || 0).toLocaleString('id-ID');
+      const setNum = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = Number(val || 0).toLocaleString('id-ID');
+      };
+      setNum('stat-total-barang', s.total_barang);
+      setNum('stat-stok-tersedia', s.stok_tersedia);
+      setNum('stat-total-kategori', s.total_kategori);
+      setNum('stat-barang-dipinjam', s.barang_dipinjam);
+      setNum('stat-menunggu', s.menunggu);
+      setNum('stat-disetujui', s.disetujui);
+      setNum('stat-ditolak', s.ditolak);
+      setNum('stat-total-pengembalian', s.total_pengembalian);
+      setNum('stat-pengguna', s.total_pengguna);
+      const dendaEl = document.getElementById('stat-denda');
+      if (dendaEl) dendaEl.textContent = formatRupiah(s.total_denda || 0);
 
       const pendingBadge = document.getElementById('nav-pending-badge');
       if (pendingBadge) {
         const count = Number(s.menunggu || 0);
         pendingBadge.textContent = count;
         pendingBadge.classList.toggle('hidden', count <= 0);
+      }
+
+      renderAdminCharts(res.data?.charts);
+
+      const loansWrap = document.getElementById('dash-recent-loans');
+      const recentLoans = res.data?.recent_peminjaman || [];
+      if (loansWrap) {
+        loansWrap.innerHTML = recentLoans.length
+          ? `<table class="w-full text-left text-xs sm:text-sm">
+              <thead class="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <tr><th class="px-4 py-2.5">Peminjam</th><th class="px-3 py-2.5">Barang</th><th class="px-3 py-2.5">Tanggal</th><th class="px-4 py-2.5 text-right">Status</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${recentLoans.map((r) => `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(r.nama_lengkap)}</td>
+                    <td class="px-3 py-3 text-slate-600">${escapeHtml(r.nama_barang)} <span class="text-xs text-slate-400">(${Number(r.jumlah || 1)})</span></td>
+                    <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(r.tgl_pinjam)}</td>
+                    <td class="px-4 py-3 text-right">${badgeStatusPinjam(r.status)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>`
+          : '<div class="px-5 py-10 text-center text-xs text-slate-400">Belum ada transaksi peminjaman tercatat.</div>';
+      }
+
+      const logsWrap = document.getElementById('dash-recent-logs');
+      const recentLogs = res.data?.recent_aktivitas || [];
+      if (logsWrap) {
+        logsWrap.innerHTML = recentLogs.length
+          ? recentLogs.map((l) => `
+              <div class="py-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800">${escapeHtml(l.nama_lengkap)}</span>
+                  <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">${escapeHtml(l.aktivitas)}</span>
+                </div>
+                <p class="mt-0.5 text-xs text-slate-500">${escapeHtml(l.keterangan || '-')}</p>
+                <p class="mt-0.5 font-mono text-[10px] text-slate-400">${escapeHtml(l.waktu)}</p>
+              </div>
+            `).join('')
+          : '<div class="py-10 text-center text-xs text-slate-400">Belum ada aktivitas tercatat.</div>';
       }
     } catch (e) {
       showToast(e.message, 'error');
@@ -293,49 +475,65 @@
 
   // Kategori
   async function loadKategori() {
+    const tbody = document.getElementById('kategori-tbody');
+    const search = document.getElementById('kategori-search')?.value.trim() || '';
+    if (tbody) tbody.innerHTML = UI.renderSkeletonRows(4, 4);
     try {
-      const res = await api('/kategori');
-      state.categories = res.data || [];
+      const qs = search ? `?search=${encodeURIComponent(search)}` : '';
+      const res = await api(`/kategori${qs}`);
+      const list = res.data || [];
+      if (!search) {
+        state.categories = list;
+        // Sinkronkan dropdown filter & form barang
+        const filterEl = document.getElementById('barang-filter-kategori');
+        const formSelEl = document.getElementById('barang-kategori');
+        const prevFilter = filterEl.value;
+        const prevForm = formSelEl.value;
+
+        filterEl.innerHTML = '<option value="">Semua Kategori</option>' +
+          state.categories.map((k) => `<option value="${k.id_kategori}">${escapeHtml(k.nama_kategori)}</option>`).join('');
+        formSelEl.innerHTML = '<option value="">Pilih Kategori...</option>' +
+          state.categories.map((k) => `<option value="${k.id_kategori}">${escapeHtml(k.nama_kategori)}</option>`).join('');
+
+        filterEl.value = prevFilter;
+        formSelEl.value = prevForm;
+      }
+
       state.kategoriCache.clear();
-      state.categories.forEach((k) => state.kategoriCache.set(Number(k.id_kategori), k));
+      list.forEach((k) => state.kategoriCache.set(Number(k.id_kategori), k));
 
-      // Sinkronkan dropdown filter & form barang
-      const filterEl = document.getElementById('barang-filter-kategori');
-      const formSelEl = document.getElementById('barang-kategori');
-      const prevFilter = filterEl.value;
-      const prevForm = formSelEl.value;
+      const footer = document.getElementById('kategori-footer');
+      if (footer) footer.textContent = `Total ${list.length} kategori ditampilkan`;
 
-      filterEl.innerHTML = '<option value="">Semua Kategori</option>' +
-        state.categories.map((k) => `<option value="${k.id_kategori}">${escapeHtml(k.nama_kategori)}</option>`).join('');
-      formSelEl.innerHTML = '<option value="">Pilih Kategori...</option>' +
-        state.categories.map((k) => `<option value="${k.id_kategori}">${escapeHtml(k.nama_kategori)}</option>`).join('');
-
-      filterEl.value = prevFilter;
-      formSelEl.value = prevForm;
-
-      const tbody = document.getElementById('kategori-tbody');
       if (!tbody) return;
-      if (!state.categories.length) {
-        tbody.innerHTML = '<tr><td colspan="4" class="px-5 py-8 text-center text-slate-400">Belum ada kategori.</td></tr>';
+      if (!list.length) {
+        tbody.innerHTML = UI.renderEmptyState(4, 'Tidak ada kategori ditemukan', search ? 'Coba kata kunci lain atau klik Reset Filter.' : 'Klik "Tambah Kategori" untuk membuat kategori pertama.');
         return;
       }
-      tbody.innerHTML = state.categories.map((k) => `
+      tbody.innerHTML = list.map((k) => `
         <tr class="hover:bg-slate-50/70">
           <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(k.nama_kategori)}</td>
           <td class="px-4 py-3.5 text-slate-500">${escapeHtml(k.deskripsi || '-')}</td>
-          <td class="px-4 py-3.5"><span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">${Number(k.jumlah_barang || 0)} barang</span></td>
-          <td class="px-5 py-3.5 text-right space-x-1.5">
-            <button type="button" data-edit-kategori="${k.id_kategori}" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
-            <button type="button" data-del-kategori="${k.id_kategori}" class="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>
+          <td class="px-4 py-3.5"><span class="ds-badge ds-badge-neutral">${Number(k.jumlah_barang || 0)} barang</span></td>
+          <td class="px-5 py-3.5 text-right">
+            ${renderActionMenu([
+              { label: 'Lihat Detail', attr: `data-detail-kategori="${k.id_kategori}"` },
+              { label: 'Edit Kategori', attr: `data-edit-kategori="${k.id_kategori}"` },
+              { label: 'Hapus Kategori', attr: `data-del-kategori="${k.id_kategori}"`, danger: true },
+            ])}
           </td>
         </tr>
       `).join('');
 
+      tbody.querySelectorAll('[data-detail-kategori]').forEach((b) => {
+        b.addEventListener('click', () => { closeAllActionMenus(); openDetailKategoriModal(Number(b.dataset.detailKategori)); });
+      });
       tbody.querySelectorAll('[data-edit-kategori]').forEach((b) => {
-        b.addEventListener('click', () => openKategoriModal(state.kategoriCache.get(Number(b.dataset.editKategori))));
+        b.addEventListener('click', () => { closeAllActionMenus(); openKategoriModal(state.kategoriCache.get(Number(b.dataset.editKategori))); });
       });
       tbody.querySelectorAll('[data-del-kategori]').forEach((b) => {
         b.addEventListener('click', () => {
+          closeAllActionMenus();
           const kat = state.kategoriCache.get(Number(b.dataset.delKategori));
           confirmAction('Hapus Kategori', `Yakin ingin menghapus kategori "${kat?.nama_kategori}"?`, async () => {
             try {
@@ -348,8 +546,31 @@
         });
       });
     } catch (e) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="4" class="px-5 py-8 text-center text-red-600">${escapeHtml(e.message)}</td></tr>`;
       showToast(e.message, 'error');
     }
+  }
+
+  async function openDetailKategoriModal(id) {
+    try {
+      const res = await api(`/kategori/${id}`);
+      const kat = res.data;
+      const cached = state.kategoriCache.get(Number(id));
+      document.getElementById('detail-kat-nama').textContent = kat.nama_kategori;
+      document.getElementById('detail-kat-desk').textContent = kat.deskripsi || 'Tidak ada deskripsi.';
+      document.getElementById('detail-kat-jumlah').textContent = `${Number(cached?.jumlah_barang ?? 0)} barang`;
+      document.getElementById('detail-kat-btn-edit').onclick = () => {
+        closeModal('modal-detail-kategori');
+        openKategoriModal(kat);
+      };
+      document.getElementById('detail-kat-btn-items').onclick = () => {
+        closeModal('modal-detail-kategori');
+        document.getElementById('barang-filter-kategori').value = String(kat.id_kategori);
+        state.barangPage = 1;
+        layoutCtrl.navigate('barang', { push: true });
+      };
+      openModal('modal-detail-kategori');
+    } catch (e) { showToast(e.message, 'error'); }
   }
 
   function openKategoriModal(kat = null) {
@@ -371,6 +592,7 @@
     if (kondisi) params.set('kondisi', kondisi);
 
     const tbody = document.getElementById('barang-tbody');
+    if (tbody) tbody.innerHTML = UI.renderSkeletonRows(6, 5);
     try {
       const res = await api(`/barang?${params.toString()}`);
       const items = res.data?.items || [];
@@ -378,44 +600,41 @@
       items.forEach((b) => state.barangCache.set(Number(b.id_barang), b));
 
       if (!items.length) {
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="6" class="px-5 py-12 text-center">
-              <p class="font-semibold text-slate-700">Tidak ada barang ditemukan</p>
-              <p class="mt-1 text-xs text-slate-400">Ubah filter pencarian atau klik "Tambah Barang" untuk menambahkan inventaris baru.</p>
-            </td>
-          </tr>`;
+        tbody.innerHTML = UI.renderEmptyState(6, 'Tidak ada barang ditemukan', 'Ubah filter pencarian atau klik "Tambah Barang" untuk menambahkan inventaris baru.');
         renderPagination('barang-pagination', res.data?.pagination, (p) => { state.barangPage = p; loadBarang(); });
         return;
       }
 
       tbody.innerHTML = items.map((b) => {
         const barcodeVal = b.barcode || b.kode_barang;
-        const stokClass = Number(b.stok) <= 0 ? 'bg-rose-50 text-rose-700 ring-rose-600/20' : Number(b.stok) <= 3 ? 'bg-amber-50 text-amber-700 ring-amber-600/20' : 'bg-slate-100 text-slate-800 ring-slate-500/15';
+        const stokClass = Number(b.stok) <= 0 ? 'ds-badge-danger' : Number(b.stok) <= 3 ? 'ds-badge-warning' : 'ds-badge-neutral';
         return `
           <tr class="transition hover:bg-slate-50/70">
-            <td class="px-5 py-3.5">
-              <div class="font-bold text-slate-900">${escapeHtml(b.nama_barang)}</div>
-              <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span class="font-mono font-semibold text-emerald-700">${escapeHtml(b.kode_barang)}</span>
-                ${b.keterangan ? `<span>• ${escapeHtml(b.keterangan)}</span>` : ''}
+            <td class="px-4 py-2">
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <button type="button" data-detail-barang="${b.id_barang}" class="text-left text-[13px] font-bold text-slate-900 hover:text-emerald-700">${escapeHtml(b.nama_barang)}</button>
+                <span class="font-mono text-[11px] font-semibold text-emerald-700">${escapeHtml(b.kode_barang)}</span>
               </div>
+              ${b.keterangan ? `<p class="mt-0.5 max-w-xs truncate text-[11px] text-slate-400">${escapeHtml(b.keterangan)}</p>` : ''}
             </td>
-            <td class="px-4 py-3.5 text-slate-600">${escapeHtml(b.nama_kategori)}</td>
-            <td class="px-4 py-3.5">
-              <button type="button" data-open-barcode="${b.id_barang}" title="Klik untuk perbesar &amp; cetak barcode" class="group inline-flex flex-col items-start rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 transition hover:border-emerald-400 hover:shadow-xs">
-                <svg data-row-barcode="${escapeHtml(barcodeVal)}" class="h-7 max-w-[130px]"></svg>
-                <span class="mt-0.5 font-mono text-[10px] font-semibold text-slate-500 group-hover:text-emerald-700">${escapeHtml(barcodeVal)}</span>
+            <td class="px-3.5 py-2 text-xs text-slate-600">${escapeHtml(b.nama_kategori)}</td>
+            <td class="px-3.5 py-2">
+              <button type="button" data-open-barcode="${b.id_barang}" title="Klik untuk perbesar &amp; cetak barcode" class="group inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1 transition hover:border-emerald-400 hover:shadow-sm">
+                <svg data-row-barcode="${escapeHtml(barcodeVal)}" class="h-5 max-w-[88px]"></svg>
+                <span class="font-mono text-[10px] font-semibold text-slate-500 group-hover:text-emerald-700">${escapeHtml(barcodeVal)}</span>
               </button>
             </td>
-            <td class="px-4 py-3.5">
-              <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${stokClass}">${Number(b.stok)} unit</span>
+            <td class="px-3.5 py-2">
+              <span class="ds-badge ${stokClass}">${Number(b.stok)} unit</span>
             </td>
             <td class="px-4 py-3.5">${badgeKondisi(b.kondisi)}</td>
-            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
-              <button type="button" data-open-barcode="${b.id_barang}" class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Barcode</button>
-              <button type="button" data-edit-barang="${b.id_barang}" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
-              <button type="button" data-del-barang="${b.id_barang}" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>
+            <td class="px-5 py-3.5 text-right">
+              ${renderActionMenu([
+                { label: 'Lihat Detail', attr: `data-detail-barang="${b.id_barang}"` },
+                { label: 'Label Barcode', attr: `data-open-barcode="${b.id_barang}"` },
+                { label: 'Edit Barang', attr: `data-edit-barang="${b.id_barang}"` },
+                { label: 'Hapus Barang', attr: `data-del-barang="${b.id_barang}"`, danger: true },
+              ])}
             </td>
           </tr>
         `;
@@ -426,20 +645,26 @@
         renderBarcodeSvg(svg, svg.dataset.rowBarcode, { height: 28, width: 1.25, margin: 2, displayValue: false });
       });
 
+      tbody.querySelectorAll('[data-detail-barang]').forEach((btn) => {
+        btn.addEventListener('click', () => { closeAllActionMenus(); openDetailBarangModal(Number(btn.dataset.detailBarang)); });
+      });
       tbody.querySelectorAll('[data-open-barcode]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          closeAllActionMenus();
           const item = state.barangCache.get(Number(btn.dataset.openBarcode));
           if (item) openBarcodeLabelModal(item);
         });
       });
       tbody.querySelectorAll('[data-edit-barang]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          closeAllActionMenus();
           const item = state.barangCache.get(Number(btn.dataset.editBarang));
           if (item) openBarangModal(item);
         });
       });
       tbody.querySelectorAll('[data-del-barang]').forEach((btn) => {
         btn.addEventListener('click', () => {
+          closeAllActionMenus();
           const item = state.barangCache.get(Number(btn.dataset.delBarang));
           confirmAction('Hapus Barang', `Yakin ingin menghapus "${item?.nama_barang}" (${item?.kode_barang})?`, async () => {
             try {
@@ -608,21 +833,156 @@
     img.src = url;
   }
 
-  async function lookupBarcode(code) {
+  async function openDetailBarangModal(idOrItem) {
+    try {
+      const item = typeof idOrItem === 'object' && idOrItem ? idOrItem : (await api(`/barang/${idOrItem}`)).data;
+      const barcodeVal = item.barcode || item.kode_barang;
+      document.getElementById('detail-barang-nama').textContent = item.nama_barang;
+      document.getElementById('detail-barang-kode').textContent = item.kode_barang;
+      document.getElementById('detail-barang-barcode').textContent = barcodeVal;
+      document.getElementById('detail-barang-kategori').textContent = item.nama_kategori || '-';
+      document.getElementById('detail-barang-stok').textContent = `${Number(item.stok)} unit`;
+      document.getElementById('detail-barang-kondisi').innerHTML = badgeKondisi(item.kondisi);
+      document.getElementById('detail-barang-ket').textContent = item.keterangan || 'Tidak ada keterangan tambahan.';
+      renderBarcodeSvg(document.getElementById('detail-barang-svg'), barcodeVal, { height: 56, width: 1.9, displayValue: false, margin: 4 });
+      document.getElementById('detail-barang-btn-label').onclick = () => {
+        closeModal('modal-detail-barang');
+        openBarcodeLabelModal(item);
+      };
+      document.getElementById('detail-barang-btn-edit').onclick = () => {
+        closeModal('modal-detail-barang');
+        openBarangModal(item);
+      };
+      openModal('modal-detail-barang');
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
+  async function lookupBarcode(code, sourceInput = null) {
     const trimmed = code.trim();
     if (!trimmed) return;
     try {
       const res = await api(`/barcode/${encodeURIComponent(trimmed)}`);
       if (res.data) {
-        openBarcodeLabelModal(res.data);
-        showToast(`Barcode ditemukan: ${res.data.nama_barang}`);
+        showToast(`Barcode ditemukan: ${res.data.nama_barang} (${res.data.kode_barang})`);
+        openDetailBarangModal(res.data);
       }
     } catch (e) {
-      showToast(e.message, 'error');
+      showToast(`Barcode "${trimmed}" tidak ditemukan.`, 'error');
+    } finally {
+      if (sourceInput) {
+        sourceInput.value = '';
+        if (document.getElementById('scanner-autofocus')?.checked) {
+          sourceInput.focus();
+        }
+      }
     }
   }
 
-  // Peminjaman
+  // Peminjaman & Persetujuan
+  function confirmApproveLoan(loan) {
+    confirmAction(
+      'Konfirmasi Persetujuan',
+      `Setujui pengajuan #${loan.id_peminjaman} oleh "${loan.nama_peminjam}" untuk "${loan.nama_barang}" (${Number(loan.jumlah)} unit)? Stok barang akan dikurangi otomatis oleh sistem.`,
+      async () => {
+        try {
+          await api(`/peminjaman/${loan.id_peminjaman}/setujui`, { method: 'POST' });
+          showToast('Peminjaman berhasil disetujui');
+          closeModal('modal-detail-peminjaman');
+          loadPeminjaman();
+          loadStats();
+        } catch (e) { showToast(e.message, 'error'); }
+      },
+      { okText: 'Ya, Setujui', okClass: 'rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800' }
+    );
+  }
+
+  function updateReturnFinePreview() {
+    const loan = state.activeReturnLoan;
+    const box = document.getElementById('kembali-fine-box');
+    const tglKembali = document.getElementById('kembali-tgl')?.value || '';
+    if (!loan || !box) return;
+    if (tglKembali && loan.tgl_pinjam && tglKembali < loan.tgl_pinjam) {
+      box.className = 'rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700';
+      box.textContent = `Tanggal pengembalian tidak boleh lebih awal dari tanggal pinjam (${loan.tgl_pinjam}).`;
+      return;
+    }
+    const { lateDays, fine } = UI.estimateReturnFine(loan.tgl_kembali_rencana, tglKembali, loan.jumlah);
+    if (lateDays > 0) {
+      box.className = 'rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900';
+      box.innerHTML = `<div class="font-bold">Terlambat ${lateDays} hari — Estimasi Denda: ${formatRupiah(fine)}</div><div class="mt-0.5 text-[11px] text-amber-800">Tarif Rp2.000 / hari / unit (perhitungan final diproses oleh database).</div>`;
+    } else {
+      box.className = 'rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800';
+      box.innerHTML = '<div class="font-bold">Tepat Waktu — Estimasi Denda: Rp0</div><div class="mt-0.5 text-[11px] text-emerald-700">Stok barang akan otomatis dikembalikan saat dikonfirmasi.</div>';
+    }
+  }
+
+  function openPengembalianModal(loan) {
+    state.activeReturnLoan = loan;
+    document.getElementById('kembali-id').value = loan.id_peminjaman;
+    document.getElementById('kembali-info').textContent = `Transaksi #${loan.id_peminjaman} • ${loan.nama_peminjam}`;
+    document.getElementById('kembali-detail-box').innerHTML = `
+      <div><span class="text-slate-400">Barang:</span> <strong class="text-slate-800">${escapeHtml(loan.nama_barang)}</strong></div>
+      <div><span class="text-slate-400">Jumlah:</span> <strong class="text-slate-800">${Number(loan.jumlah)} unit</strong></div>
+      <div><span class="text-slate-400">Tgl Pinjam:</span> <strong class="text-slate-800">${escapeHtml(loan.tgl_pinjam)}</strong></div>
+      <div><span class="text-slate-400">Jatuh Tempo:</span> <strong class="text-slate-800">${escapeHtml(loan.tgl_kembali_rencana)}</strong></div>
+    `;
+    document.getElementById('kembali-tgl').value = todayIso();
+    document.getElementById('kembali-kondisi').value = 'baik';
+    document.getElementById('kembali-catatan').value = '';
+    updateReturnFinePreview();
+    openModal('modal-pengembalian');
+  }
+
+  async function openDetailPeminjamanModal(id) {
+    try {
+      const res = await api(`/peminjaman/${id}`);
+      const p = res.data;
+      document.getElementById('dp-title').textContent = `Peminjaman #${p.id_peminjaman}`;
+      document.getElementById('dp-peminjam').textContent = p.nama_peminjam;
+      document.getElementById('dp-status').innerHTML = badgeStatusPinjam(p.status);
+      document.getElementById('dp-barang').textContent = p.nama_barang;
+      document.getElementById('dp-jumlah').textContent = `${Number(p.jumlah)} unit`;
+      document.getElementById('dp-tgl-pinjam').textContent = p.tgl_pinjam;
+      document.getElementById('dp-tgl-rencana').textContent = p.tgl_kembali_rencana;
+      document.getElementById('dp-catatan').textContent = `Petugas: ${p.nama_petugas || '-'} • Catatan: ${p.catatan || '-'}`;
+
+      const retBox = document.getElementById('dp-return-box');
+      if (p.tgl_kembali) {
+        retBox.classList.remove('hidden');
+        document.getElementById('dp-return-info').textContent =
+          `Dikembalikan: ${p.tgl_kembali} • Kondisi: ${p.kondisi_kembali || '-'} • Terlambat: ${Number(p.hari_terlambat || 0)} hari • Denda: ${formatRupiah(p.denda || 0)}`;
+      } else {
+        retBox.classList.add('hidden');
+      }
+
+      const actionsEl = document.getElementById('dp-actions');
+      const btns = [];
+      if (p.status === 'menunggu') {
+        btns.push('<button type="button" id="dp-btn-approve" class="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Setujui</button>');
+        btns.push('<button type="button" id="dp-btn-reject" class="rounded-xl border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50">Tolak</button>');
+      } else if (p.status === 'disetujui') {
+        btns.push('<button type="button" id="dp-btn-return" class="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Proses Pengembalian</button>');
+      }
+      btns.push('<button type="button" data-close-modal="modal-detail-peminjaman" class="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Tutup</button>');
+      actionsEl.innerHTML = btns.join('');
+
+      actionsEl.querySelector('[data-close-modal]')?.addEventListener('click', () => closeModal('modal-detail-peminjaman'));
+      document.getElementById('dp-btn-approve')?.addEventListener('click', () => confirmApproveLoan(p));
+      document.getElementById('dp-btn-reject')?.addEventListener('click', () => {
+        closeModal('modal-detail-peminjaman');
+        document.getElementById('tolak-id').value = p.id_peminjaman;
+        document.getElementById('tolak-catatan').value = '';
+        openModal('modal-tolak');
+      });
+      document.getElementById('dp-btn-return')?.addEventListener('click', () => {
+        closeModal('modal-detail-peminjaman');
+        openPengembalianModal(p);
+      });
+
+      openModal('modal-detail-peminjaman');
+    } catch (e) { showToast(e.message, 'error'); }
+  }
+
   async function loadPeminjaman() {
     const q = document.getElementById('peminjaman-search').value.trim();
     const status = document.getElementById('peminjaman-status').value;
@@ -631,26 +991,29 @@
     if (status) params.set('status', status);
 
     const tbody = document.getElementById('peminjaman-tbody');
+    if (tbody) tbody.innerHTML = UI.renderSkeletonRows(7, 5);
     try {
       const res = await api(`/peminjaman?${params.toString()}`);
       const items = res.data?.items || [];
+      state.peminjamanCache.clear();
+      items.forEach((p) => state.peminjamanCache.set(Number(p.id_peminjaman), p));
+
       if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-10 text-center text-slate-400">Tidak ada data peminjaman.</td></tr>';
+        tbody.innerHTML = UI.renderEmptyState(7, 'Tidak ada data peminjaman', 'Coba ubah filter status atau kata kunci pencarian.');
         renderPagination('peminjaman-pagination', res.data?.pagination, (p) => { state.peminjamanPage = p; loadPeminjaman(); });
         return;
       }
 
       tbody.innerHTML = items.map((p) => {
-        let actions = '';
+        let actions = `<button type="button" data-detail-pinjam="${p.id_peminjaman}" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Detail</button>
+                       <button type="button" data-nota-pinjam="${p.id_peminjaman}" class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Nota</button>`;
         if (p.status === 'menunggu') {
-          actions = `
+          actions += `
             <button type="button" data-approve-pinjam="${p.id_peminjaman}" class="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Setujui</button>
-            <button type="button" data-reject-pinjam="${p.id_peminjaman}" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">Tolak</button>
+            <button type="button" data-reject-pinjam="${p.id_peminjaman}" class="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">Tolak</button>
           `;
         } else if (p.status === 'disetujui') {
-          actions = `<button type="button" data-return-pinjam="${p.id_peminjaman}" data-return-label="${escapeHtml(p.nama_barang)} (${escapeHtml(p.nama_peminjam)})" class="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Proses Kembali</button>`;
-        } else {
-          actions = `<span class="text-xs text-slate-400">${p.denda ? formatRupiah(p.denda) : '-'}</span>`;
+          actions += `<button type="button" data-return-pinjam="${p.id_peminjaman}" class="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Proses Kembali</button>`;
         }
 
         return `
@@ -664,22 +1027,23 @@
               <div>Rencana: ${escapeHtml(p.tgl_kembali_rencana)}</div>
             </td>
             <td class="px-4 py-3.5">${badgeStatusPinjam(p.status)}</td>
-            <td class="px-5 py-3.5 text-right space-x-1">${actions}</td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">${actions}</td>
           </tr>
         `;
       }).join('');
 
+      tbody.querySelectorAll('[data-detail-pinjam]').forEach((b) => {
+        b.addEventListener('click', () => openDetailPeminjamanModal(Number(b.dataset.detailPinjam)));
+      });
+      tbody.querySelectorAll('[data-nota-pinjam]').forEach((b) => {
+        b.addEventListener('click', () => UI.openNotaPeminjaman(Number(b.dataset.notaPinjam)));
+      });
       tbody.querySelectorAll('[data-approve-pinjam]').forEach((b) => {
-        b.addEventListener('click', async () => {
-          try {
-            await api(`/peminjaman/${b.dataset.approvePinjam}/setujui`, { method: 'POST' });
-            showToast('Peminjaman berhasil disetujui');
-            loadPeminjaman();
-            loadStats();
-          } catch (e) { showToast(e.message, 'error'); }
+        b.addEventListener('click', () => {
+          const loan = state.peminjamanCache.get(Number(b.dataset.approvePinjam));
+          if (loan) confirmApproveLoan(loan);
         });
       });
-
       tbody.querySelectorAll('[data-reject-pinjam]').forEach((b) => {
         b.addEventListener('click', () => {
           document.getElementById('tolak-id').value = b.dataset.rejectPinjam;
@@ -687,57 +1051,95 @@
           openModal('modal-tolak');
         });
       });
-
       tbody.querySelectorAll('[data-return-pinjam]').forEach((b) => {
         b.addEventListener('click', () => {
-          document.getElementById('kembali-id').value = b.dataset.returnPinjam;
-          document.getElementById('kembali-info').textContent = b.dataset.returnLabel || '';
-          document.getElementById('kembali-tgl').value = todayIso();
-          document.getElementById('kembali-kondisi').value = 'baik';
-          document.getElementById('kembali-catatan').value = '';
-          openModal('modal-pengembalian');
+          const loan = state.peminjamanCache.get(Number(b.dataset.returnPinjam));
+          if (loan) openPengembalianModal(loan);
         });
       });
 
       renderPagination('peminjaman-pagination', res.data?.pagination, (p) => { state.peminjamanPage = p; loadPeminjaman(); });
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-rose-600">${escapeHtml(e.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-red-600">${escapeHtml(e.message)}</td></tr>`;
     }
   }
 
-  // Pengembalian
+  // Pengembalian (Daftar Belum Dikembalikan + Riwayat)
   async function loadPengembalian() {
+    const pendingTbody = document.getElementById('pengembalian-pending-tbody');
     const tbody = document.getElementById('pengembalian-tbody');
+    if (pendingTbody) pendingTbody.innerHTML = UI.renderSkeletonRows(6, 3);
+    if (tbody) tbody.innerHTML = UI.renderSkeletonRows(7, 4);
+
     try {
-      const res = await api('/pengembalian');
-      const items = res.data?.items || [];
-      if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="px-5 py-10 text-center text-slate-400">Belum ada riwayat pengembalian.</td></tr>';
-        return;
+      const [pendingRes, historyRes] = await Promise.all([
+        api('/peminjaman?status=disetujui&page=1'),
+        api(`/pengembalian?page=${state.pengembalianPage}`),
+      ]);
+
+      const activeLoans = pendingRes.data?.items || [];
+      if (pendingTbody) {
+        if (!activeLoans.length) {
+          pendingTbody.innerHTML = UI.renderEmptyState(6, 'Semua barang sudah dikembalikan', 'Tidak ada peminjaman aktif yang menunggu pengembalian.');
+        } else {
+          pendingTbody.innerHTML = activeLoans.map((p) => {
+            state.peminjamanCache.set(Number(p.id_peminjaman), p);
+            const { lateDays, fine } = UI.estimateReturnFine(p.tgl_kembali_rencana, todayIso(), p.jumlah);
+            const timeBadge = lateDays > 0
+              ? `<span class="ds-badge ds-badge-danger">Terlambat ${lateDays} hr (${formatRupiah(fine)})</span>`
+              : '<span class="ds-badge ds-badge-info">Dalam Jadwal</span>';
+            return `
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-5 py-3 font-mono text-xs text-slate-500">#${p.id_peminjaman}</td>
+                <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(p.nama_peminjam)}</td>
+                <td class="px-4 py-3 text-slate-700">${escapeHtml(p.nama_barang)} <span class="text-xs text-slate-400">(${Number(p.jumlah)} unit)</span></td>
+                <td class="px-4 py-3 text-xs font-semibold text-slate-600">${escapeHtml(p.tgl_kembali_rencana)}</td>
+                <td class="px-4 py-3">${timeBadge}</td>
+                <td class="px-5 py-3 text-right">
+                  <button type="button" data-proc-return="${p.id_peminjaman}" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">Proses Kembali</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+          pendingTbody.querySelectorAll('[data-proc-return]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const loan = state.peminjamanCache.get(Number(b.dataset.procReturn));
+              if (loan) openPengembalianModal(loan);
+            });
+          });
+        }
       }
-      tbody.innerHTML = items.map((r) => `
-        <tr class="hover:bg-slate-50/70">
-          <td class="px-5 py-3.5 font-mono text-xs text-slate-500">#${r.id_pengembalian}</td>
-          <td class="px-4 py-3.5 font-semibold text-slate-900">${escapeHtml(r.nama_peminjam)}</td>
-          <td class="px-4 py-3.5 text-slate-700">${escapeHtml(r.nama_barang)} (${Number(r.jumlah)})</td>
-          <td class="px-4 py-3.5 text-xs text-slate-600">${escapeHtml(r.tgl_kembali)}</td>
-          <td class="px-4 py-3.5">${badgeKondisi(r.kondisi_kembali)}</td>
-          <td class="px-4 py-3.5 text-xs">
-            <span class="font-semibold ${Number(r.denda) > 0 ? 'text-rose-600' : 'text-slate-600'}">${formatRupiah(r.denda)}</span>
-            <span class="text-slate-400">(${Number(r.hari_terlambat || 0)} hari)</span>
-          </td>
-          <td class="px-5 py-3.5 text-xs text-slate-600">${escapeHtml(r.nama_petugas)}</td>
-        </tr>
-      `).join('');
+
+      const items = historyRes.data?.items || [];
+      if (!items.length) {
+        tbody.innerHTML = UI.renderEmptyState(7, 'Belum ada riwayat pengembalian', 'Riwayat pengembalian akan muncul di sini setelah transaksi diproses.');
+      } else {
+        tbody.innerHTML = items.map((r) => `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-5 py-3.5 font-mono text-xs text-slate-500">#${r.id_pengembalian}</td>
+            <td class="px-4 py-3.5 font-semibold text-slate-900">${escapeHtml(r.nama_peminjam)}</td>
+            <td class="px-4 py-3.5 text-slate-700">${escapeHtml(r.nama_barang)} (${Number(r.jumlah)})</td>
+            <td class="px-4 py-3.5 text-xs text-slate-600">${escapeHtml(r.tgl_kembali)}</td>
+            <td class="px-4 py-3.5">${badgeKondisi(r.kondisi_kembali)}</td>
+            <td class="px-4 py-3.5 text-xs">
+              <span class="font-semibold ${Number(r.denda) > 0 ? 'text-red-600' : 'text-slate-600'}">${formatRupiah(r.denda)}</span>
+              <span class="text-slate-400">(${Number(r.hari_terlambat || 0)} hari)</span>
+            </td>
+            <td class="px-5 py-3.5 text-xs text-slate-600">${escapeHtml(r.nama_petugas)}</td>
+          </tr>
+        `).join('');
+      }
+      renderPagination('pengembalian-pagination', historyRes.data?.pagination, (p) => { state.pengembalianPage = p; loadPengembalian(); });
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-rose-600">${escapeHtml(e.message)}</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="px-5 py-8 text-center text-red-600">${escapeHtml(e.message)}</td></tr>`;
     }
   }
 
   // Users
   async function loadUsers() {
     const tbody = document.getElementById('users-tbody');
-    const params = new URLSearchParams();
+    if (tbody) tbody.innerHTML = UI.renderSkeletonRows(6, 4);
+    const params = new URLSearchParams({ page: String(state.usersPage) });
     const search = document.getElementById('users-search')?.value.trim() || '';
     const role = document.getElementById('users-filter-role')?.value || '';
     const status = document.getElementById('users-filter-status')?.value || '';
@@ -752,33 +1154,44 @@
       items.forEach((u) => state.userCache.set(Number(u.id_user), u));
 
       if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="px-5 py-8 text-center text-slate-400">Tidak ada pengguna ditemukan.</td></tr>';
+        tbody.innerHTML = UI.renderEmptyState(6, 'Tidak ada pengguna ditemukan', 'Ubah filter pencarian atau klik Reset Filter.');
+        renderPagination('users-pagination', res.data?.pagination, (p) => { state.usersPage = p; loadUsers(); });
         return;
       }
 
-      tbody.innerHTML = items.map((u) => `
-        <tr class="hover:bg-slate-50/70">
-          <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(u.nama_lengkap)}</td>
-          <td class="px-4 py-3.5 font-mono text-xs text-slate-600">${escapeHtml(u.username)}</td>
-          <td class="px-4 py-3.5"><span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold capitalize text-slate-700">${escapeHtml(u.role)}</span></td>
-          <td class="px-4 py-3.5 text-xs text-slate-600">${escapeHtml(u.no_telp || '-')}</td>
-          <td class="px-4 py-3.5">
-            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold ${u.status === 'aktif' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${escapeHtml(u.status)}</span>
-          </td>
-          <td class="px-5 py-3.5 text-right space-x-1">
-            <button type="button" data-edit-user="${u.id_user}" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
-            ${Number(u.id_user) !== Number(currentUser.id_user)
-              ? `<button type="button" data-del-user="${u.id_user}" class="rounded-lg border border-rose-200 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>`
-              : ''}
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = items.map((u) => {
+        const actions = [
+          { label: 'Lihat Detail', attr: `data-detail-user="${u.id_user}"` },
+          { label: 'Edit Pengguna', attr: `data-edit-user="${u.id_user}"` },
+        ];
+        if (Number(u.id_user) !== Number(currentUser.id_user)) {
+          actions.push({ label: 'Hapus Pengguna', attr: `data-del-user="${u.id_user}"`, danger: true });
+        }
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-5 py-3.5">
+              <button type="button" data-detail-user="${u.id_user}" class="text-left font-semibold text-slate-900 hover:text-emerald-700">${escapeHtml(u.nama_lengkap)}</button>
+            </td>
+            <td class="px-4 py-3.5 font-mono text-xs text-slate-600">${escapeHtml(u.username)}</td>
+            <td class="px-4 py-3.5"><span class="ds-badge ds-badge-neutral capitalize">${escapeHtml(u.role)}</span></td>
+            <td class="px-4 py-3.5 text-xs text-slate-600">${escapeHtml(u.no_telp || '-')}</td>
+            <td class="px-4 py-3.5">
+              <span class="ds-badge capitalize ${u.status === 'aktif' ? 'ds-badge-success' : 'ds-badge-danger'}">${escapeHtml(u.status)}</span>
+            </td>
+            <td class="px-5 py-3.5 text-right">${renderActionMenu(actions)}</td>
+          </tr>
+        `;
+      }).join('');
 
+      tbody.querySelectorAll('[data-detail-user]').forEach((b) => {
+        b.addEventListener('click', () => { closeAllActionMenus(); openDetailUserModal(Number(b.dataset.detailUser)); });
+      });
       tbody.querySelectorAll('[data-edit-user]').forEach((b) => {
-        b.addEventListener('click', () => openUserModal(state.userCache.get(Number(b.dataset.editUser))));
+        b.addEventListener('click', () => { closeAllActionMenus(); openUserModal(state.userCache.get(Number(b.dataset.editUser))); });
       });
       tbody.querySelectorAll('[data-del-user]').forEach((b) => {
         b.addEventListener('click', () => {
+          closeAllActionMenus();
           const usr = state.userCache.get(Number(b.dataset.delUser));
           confirmAction('Hapus Pengguna', `Yakin ingin menghapus akun "${usr?.username}"?`, async () => {
             try {
@@ -790,9 +1203,28 @@
           });
         });
       });
+      renderPagination('users-pagination', res.data?.pagination, (p) => { state.usersPage = p; loadUsers(); });
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-rose-600">${escapeHtml(e.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-red-600">${escapeHtml(e.message)}</td></tr>`;
     }
+  }
+
+  async function openDetailUserModal(id) {
+    try {
+      const res = await api(`/users/${id}`);
+      const u = res.data;
+      document.getElementById('detail-usr-nama').textContent = u.nama_lengkap;
+      document.getElementById('detail-usr-username').textContent = `@${u.username}`;
+      document.getElementById('detail-usr-telp').textContent = u.no_telp || '-';
+      document.getElementById('detail-usr-role').innerHTML = `<span class="ds-badge ds-badge-primary capitalize">${escapeHtml(u.role)}</span>`;
+      document.getElementById('detail-usr-status').innerHTML = `<span class="ds-badge capitalize ${u.status === 'aktif' ? 'ds-badge-success' : 'ds-badge-danger'}">${escapeHtml(u.status)}</span>`;
+      document.getElementById('detail-usr-created').textContent = u.created_at || '-';
+      document.getElementById('detail-usr-btn-edit').onclick = () => {
+        closeModal('modal-detail-user');
+        openUserModal(u);
+      };
+      openModal('modal-detail-user');
+    } catch (e) { showToast(e.message, 'error'); }
   }
 
   function openUserModal(user = null) {
@@ -811,6 +1243,17 @@
   }
 
   // Laporan
+  const REPORT_TITLES = {
+    peminjaman: 'Laporan Peminjaman Barang',
+    pengembalian: 'Laporan Pengembalian Barang',
+    inventaris: 'Laporan Inventaris Barang',
+    terlambat: 'Laporan Keterlambatan Pengembalian',
+    denda: 'Laporan Denda Keterlambatan',
+    aktivitas: 'Laporan Log Aktivitas Sistem',
+  };
+  let reportPage = 1;
+  let lastReportRows = [];
+
   async function loadLaporan(type) {
     state.reportType = type;
     document.querySelectorAll('[data-report-tab]').forEach((btn) => {
@@ -820,38 +1263,65 @@
       }`;
     });
 
+    const statusSel = document.getElementById('report-status');
+    const peminjamSel = document.getElementById('report-peminjam');
+    const startEl = document.getElementById('report-start');
+    const endEl = document.getElementById('report-end');
+    if (statusSel) statusSel.disabled = type !== 'peminjaman';
+    if (peminjamSel) peminjamSel.disabled = !['peminjaman', 'pengembalian', 'terlambat', 'denda'].includes(type);
+    if (startEl) startEl.disabled = type === 'inventaris';
+    if (endEl) endEl.disabled = type === 'inventaris';
+
     const container = document.getElementById('laporan-container');
-    container.innerHTML = '<p class="p-6 text-center text-sm text-slate-400">Memuat laporan...</p>';
-    const params = new URLSearchParams();
+    const summaryEl = document.getElementById('laporan-summary');
+    container.innerHTML = `<table class="w-full"><tbody>${UI.renderSkeletonRows(6, 5)}</tbody></table>`;
+
+    const params = new URLSearchParams({ page: String(reportPage) });
     const q = document.getElementById('report-search')?.value.trim() || '';
-    const start = document.getElementById('report-start')?.value || '';
-    const end = document.getElementById('report-end')?.value || '';
-    const status = document.getElementById('report-status')?.value || '';
+    const start = startEl?.value || '';
+    const end = endEl?.value || '';
+    const status = statusSel?.value || '';
+    const peminjam = peminjamSel?.value || '';
     if (q) params.set('q', q);
-    if (start) params.set('start_date', start);
-    if (end) params.set('end_date', end);
+    if (start && type !== 'inventaris') params.set('start_date', start);
+    if (end && type !== 'inventaris') params.set('end_date', end);
     if (status && type === 'peminjaman') params.set('status', status);
+    if (peminjam && ['peminjaman', 'pengembalian', 'terlambat', 'denda'].includes(type)) params.set('peminjam', peminjam);
+
+    // Perbarui header cetak agar konsisten dengan filter aktif
+    const titleEl = document.getElementById('print-report-title');
+    const periodEl = document.getElementById('print-report-period');
+    const dateEl = document.getElementById('print-report-date');
+    if (titleEl) titleEl.textContent = REPORT_TITLES[type] || 'Laporan Sistem';
+    if (periodEl) {
+      const periodTxt = start || end ? `${start || 'Awal'} s/d ${end || 'Sekarang'}` : 'Semua Periode';
+      const extra = [peminjam ? `Peminjam: ${peminjam}` : '', status && type === 'peminjaman' ? `Status: ${status}` : ''].filter(Boolean).join(' • ');
+      periodEl.textContent = `Periode: ${periodTxt}${extra ? ' • ' + extra : ''}`;
+    }
+    if (dateEl) dateEl.textContent = `Tanggal cetak: ${new Date().toLocaleString('id-ID')}`;
 
     try {
       const res = await api(`/laporan/${type}?${params.toString()}`);
       const rows = res.data?.items || [];
-      if (!rows.length) {
-        container.innerHTML = '<p class="p-8 text-center text-sm text-slate-400">Belum ada data pada laporan ini.</p>';
-        return;
+      lastReportRows = rows;
+      state.lastReportSummary = res.data?.summary || null;
+
+      if (peminjamSel && Array.isArray(res.data?.peminjam_options)) {
+        const prev = peminjamSel.value;
+        peminjamSel.innerHTML = '<option value="">Semua Peminjam</option>' +
+          res.data.peminjam_options.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+        peminjamSel.value = prev;
       }
-      const cols = Object.keys(rows[0]);
-      container.innerHTML = `
-        <table class="w-full text-left text-xs sm:text-sm">
-          <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            <tr>${cols.map((c) => `<th class="px-4 py-3">${escapeHtml(c.replaceAll('_', ' '))}</th>`).join('')}</tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${rows.map((r) => `<tr class="hover:bg-slate-50/70">${cols.map((c) => `<td class="px-4 py-3 text-slate-700">${escapeHtml(r[c] ?? '-')}</td>`).join('')}</tr>`).join('')}
-          </tbody>
-        </table>
-      `;
+
+      if (summaryEl) {
+        summaryEl.innerHTML = UI.renderReportSummary(res.data?.summary);
+      }
+
+      container.innerHTML = UI.renderReportTable(rows);
+      renderPagination('laporan-pagination', res.data?.pagination, (pg) => { reportPage = pg; loadLaporan(state.reportType); });
     } catch (e) {
-      container.innerHTML = `<p class="p-6 text-center text-sm text-rose-600">${escapeHtml(e.message)}</p>`;
+      lastReportRows = [];
+      container.innerHTML = `<p class="p-6 text-center text-sm text-red-600">${escapeHtml(e.message)}</p>`;
     }
   }
 
@@ -880,14 +1350,51 @@
     });
     document.getElementById('peminjaman-status')?.addEventListener('change', () => { state.peminjamanPage = 1; loadPeminjaman(); });
 
-    // Quick Barcode Scanner
+    // Quick Barcode Scanner (Topbar & USB Scanner Bar)
     document.getElementById('quick-scan-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
-      lookupBarcode(document.getElementById('quick-scan-input').value);
+      const inp = document.getElementById('quick-scan-input');
+      lookupBarcode(inp.value, inp);
     });
-    document.getElementById('btn-scan-mobile')?.addEventListener('click', () => {
-      const code = prompt('Masukkan kode atau barcode barang:');
-      if (code) lookupBarcode(code);
+    document.getElementById('barang-scanner-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('barang-scanner-input');
+      lookupBarcode(inp.value, inp);
+    });
+    const autoFocusChk = document.getElementById('scanner-autofocus');
+    if (autoFocusChk) {
+      autoFocusChk.checked = localStorage.getItem('scanner_autofocus') === '1';
+      autoFocusChk.addEventListener('change', () => {
+        localStorage.setItem('scanner_autofocus', autoFocusChk.checked ? '1' : '0');
+        if (autoFocusChk.checked) document.getElementById('barang-scanner-input')?.focus();
+      });
+    }
+
+    // Reset filter Master Data
+    document.getElementById('btn-reset-barang')?.addEventListener('click', () => {
+      document.getElementById('barang-search').value = '';
+      document.getElementById('barang-filter-kategori').value = '';
+      document.getElementById('barang-filter-kondisi').value = '';
+      state.barangPage = 1;
+      loadBarang();
+    });
+
+    let kTimer = null;
+    document.getElementById('kategori-search')?.addEventListener('input', () => {
+      clearTimeout(kTimer);
+      kTimer = setTimeout(() => loadKategori(), 250);
+    });
+    document.getElementById('btn-reset-kategori')?.addEventListener('click', () => {
+      document.getElementById('kategori-search').value = '';
+      loadKategori();
+    });
+
+    document.getElementById('btn-reset-users')?.addEventListener('click', () => {
+      document.getElementById('users-search').value = '';
+      document.getElementById('users-filter-role').value = '';
+      document.getElementById('users-filter-status').value = '';
+      state.usersPage = 1;
+      loadUsers();
     });
 
     // Live barcode preview di modal barang
@@ -979,23 +1486,39 @@
       } catch (err) { showToast(err.message, 'error'); }
     });
 
-    // Submit Tolak Peminjaman
+    // Reset filter peminjaman & live estimasi denda pengembalian
+    document.getElementById('btn-reset-peminjaman')?.addEventListener('click', () => {
+      document.getElementById('peminjaman-search').value = '';
+      document.getElementById('peminjaman-status').value = '';
+      state.peminjamanPage = 1;
+      loadPeminjaman();
+    });
+    document.getElementById('kembali-tgl')?.addEventListener('input', updateReturnFinePreview);
+
+    // Submit Tolak Peminjaman (dengan guard anti double-submit)
     document.getElementById('form-tolak')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = document.getElementById('btn-save-tolak');
+      if (btn?.disabled) return;
+      if (btn) btn.disabled = true;
       const id = document.getElementById('tolak-id').value;
       const catatan = document.getElementById('tolak-catatan').value.trim();
       try {
-        await api(`/peminjaman/${id}/tolak`, { method: 'POST', body: { catatan } });
+        await api(`/peminjaman/${id}/tolak`, { method: 'POST', body: { catatan: catatan || null } });
         closeModal('modal-tolak');
         showToast('Peminjaman ditolak');
         loadPeminjaman();
         loadStats();
       } catch (err) { showToast(err.message, 'error'); }
+      finally { if (btn) btn.disabled = false; }
     });
 
-    // Submit Pengembalian
+    // Submit Pengembalian (dengan guard anti double-submit)
     document.getElementById('form-pengembalian')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const btn = document.getElementById('btn-save-kembali');
+      if (btn?.disabled) return;
+      if (btn) btn.disabled = true;
       const payload = {
         id_peminjaman: Number(document.getElementById('kembali-id').value),
         tgl_kembali: document.getElementById('kembali-tgl').value,
@@ -1005,11 +1528,13 @@
       try {
         const res = await api('/pengembalian', { method: 'POST', body: payload });
         closeModal('modal-pengembalian');
-        const denda = res.data?.denda ? ` (Denda: ${formatRupiah(res.data.denda)})` : '';
+        const denda = Number(res.data?.denda || 0) > 0 ? ` (Denda: ${formatRupiah(res.data.denda)})` : '';
         showToast(`Pengembalian berhasil diproses${denda}`);
         loadPeminjaman();
+        if (state.section === 'pengembalian') loadPengembalian();
         loadStats();
       } catch (err) { showToast(err.message, 'error'); }
+      finally { if (btn) btn.disabled = false; }
     });
 
     // Submit User
@@ -1041,31 +1566,232 @@
 
     // Report tabs & filters
     document.querySelectorAll('[data-report-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => loadLaporan(btn.dataset.reportTab));
+      btn.addEventListener('click', () => { reportPage = 1; loadLaporan(btn.dataset.reportTab); });
     });
     let rTimer = null;
     document.getElementById('report-search')?.addEventListener('input', () => {
       clearTimeout(rTimer);
-      rTimer = setTimeout(() => loadLaporan(state.reportType), 250);
+      rTimer = setTimeout(() => { reportPage = 1; loadLaporan(state.reportType); }, 250);
     });
-    document.getElementById('report-start')?.addEventListener('change', () => loadLaporan(state.reportType));
-    document.getElementById('report-end')?.addEventListener('change', () => loadLaporan(state.reportType));
-    document.getElementById('report-status')?.addEventListener('change', () => loadLaporan(state.reportType));
+    document.getElementById('report-start')?.addEventListener('change', () => { reportPage = 1; loadLaporan(state.reportType); });
+    document.getElementById('report-end')?.addEventListener('change', () => { reportPage = 1; loadLaporan(state.reportType); });
+    document.getElementById('report-status')?.addEventListener('change', () => { reportPage = 1; loadLaporan(state.reportType); });
+    document.getElementById('report-peminjam')?.addEventListener('change', () => { reportPage = 1; loadLaporan(state.reportType); });
+    document.getElementById('btn-reset-report')?.addEventListener('click', () => {
+      document.getElementById('report-search').value = '';
+      document.getElementById('report-start').value = '';
+      document.getElementById('report-end').value = '';
+      document.getElementById('report-status').value = '';
+      document.getElementById('report-peminjam').value = '';
+      reportPage = 1;
+      loadLaporan(state.reportType);
+    });
+    document.getElementById('btn-export-report-csv')?.addEventListener('click', () => {
+      UI.exportRowsCsv(lastReportRows, `laporan-${state.reportType}-${todayIso()}.csv`);
+    });
     document.getElementById('btn-print-report')?.addEventListener('click', () => {
-      document.body.classList.add('print-report');
-      const clearPrintMode = () => document.body.classList.remove('print-report');
-      window.addEventListener('afterprint', clearPrintMode, { once: true });
-      window.print();
+      UI.exportReportPdf({
+        title: REPORT_TITLES[state.reportType] || 'Laporan Sistem',
+        period: document.getElementById('print-report-period')?.textContent || 'Periode: Semua Periode',
+        summary: state.lastReportSummary || null,
+        rows: lastReportRows,
+        filename: `laporan-${state.reportType}-${todayIso()}.pdf`,
+        printedBy: currentUser?.nama_lengkap || currentUser?.username || 'Administrator',
+      });
     });
 
     // Users search & filters
     let uTimer = null;
     document.getElementById('users-search')?.addEventListener('input', () => {
       clearTimeout(uTimer);
-      uTimer = setTimeout(() => loadUsers(), 250);
+      uTimer = setTimeout(() => { state.usersPage = 1; loadUsers(); }, 250);
     });
-    document.getElementById('users-filter-role')?.addEventListener('change', () => loadUsers());
-    document.getElementById('users-filter-status')?.addEventListener('change', () => loadUsers());
+    document.getElementById('users-filter-role')?.addEventListener('change', () => { state.usersPage = 1; loadUsers(); });
+    document.getElementById('users-filter-status')?.addEventListener('change', () => { state.usersPage = 1; loadUsers(); });
+
+    // Backup & Restore Database
+    document.getElementById('btn-refresh-backups')?.addEventListener('click', () => loadBackups());
+    document.getElementById('btn-backup-create')?.addEventListener('click', () => createBackup(false));
+    document.getElementById('btn-backup-download')?.addEventListener('click', () => createBackup(true));
+
+    const restoreInput = document.getElementById('restore-sql-file');
+    const restoreLabel = document.getElementById('restore-file-label');
+    const restoreBtn = document.getElementById('btn-restore-upload');
+    restoreInput?.addEventListener('change', () => {
+      const f = restoreInput.files?.[0];
+      if (f) {
+        const sizeKb = (f.size / 1024).toFixed(1);
+        restoreLabel.textContent = `${f.name} (${sizeKb} KB)`;
+        restoreBtn.disabled = false;
+      } else {
+        restoreLabel.textContent = 'Klik untuk memilih file .sql';
+        restoreBtn.disabled = true;
+      }
+    });
+
+    document.getElementById('form-restore-db')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const file = restoreInput?.files?.[0];
+      if (!file) return;
+      confirmAction(
+        'Konfirmasi Restore Database',
+        `Database saat ini akan ditimpa menggunakan file "${file.name}". Snapshot keamanan akan dibuat otomatis sebelum restore. Lanjutkan?`,
+        async () => {
+          await restoreFromUpload(file);
+        },
+        { okText: 'Ya, Restore Database', okClass: 'rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700' }
+      );
+    });
+  }
+
+  // Database Backup & Restore
+  async function loadBackups() {
+    const tbody = document.getElementById('backups-tbody');
+    if (!tbody) return;
+    try {
+      const res = await api('/database/backups');
+      const dbName = res.data?.database || 'db_peminjaman_barang';
+      const badge = document.getElementById('db-name-badge');
+      if (badge) badge.textContent = dbName;
+
+      const items = res.data?.backups || [];
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">Belum ada file backup tersimpan di server.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map((b) => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="px-5 py-3.5 font-mono text-xs font-semibold text-slate-800">${escapeHtml(b.filename)}</td>
+          <td class="px-4 py-3.5 text-xs text-slate-600">${escapeHtml(b.size_label)}</td>
+          <td class="px-4 py-3.5 text-xs text-slate-500">${escapeHtml(b.created_at)}</td>
+          <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
+            <button type="button" data-dl-backup="${escapeHtml(b.filename)}" class="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Unduh</button>
+            <button type="button" data-restore-backup="${escapeHtml(b.filename)}" class="rounded-lg border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100">Restore</button>
+            <button type="button" data-del-backup="${escapeHtml(b.filename)}" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+
+      tbody.querySelectorAll('[data-dl-backup]').forEach((btn) => {
+        btn.addEventListener('click', () => downloadBackupFile(btn.dataset.dlBackup));
+      });
+      tbody.querySelectorAll('[data-restore-backup]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const fname = btn.dataset.restoreBackup;
+          confirmAction(
+            'Konfirmasi Restore Database',
+            `Pulihkan database dari snapshot "${fname}"? Snapshot keamanan baru akan dibuat otomatis sebelum restore.`,
+            async () => {
+              await restoreFromServer(fname);
+            },
+            { okText: 'Ya, Restore Database', okClass: 'rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700' }
+          );
+        });
+      });
+      tbody.querySelectorAll('[data-del-backup]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const fname = btn.dataset.delBackup;
+          confirmAction('Hapus File Backup', `Yakin ingin menghapus file backup "${fname}"?`, async () => {
+            try {
+              await api(`/database/backups/${encodeURIComponent(fname)}`, { method: 'DELETE' });
+              showToast('File backup dihapus');
+              loadBackups();
+            } catch (err) { showToast(err.message, 'error'); }
+          });
+        });
+      });
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" class="px-5 py-8 text-center text-sm text-rose-600">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  async function createBackup(downloadAfter) {
+    const btnDl = document.getElementById('btn-backup-download');
+    const btnCreate = document.getElementById('btn-backup-create');
+    btnDl.disabled = true;
+    btnCreate.disabled = true;
+    try {
+      const res = await api('/database/backup', { method: 'POST' });
+      const filename = res.data?.filename;
+      showToast(`Backup berhasil dibuat: ${filename}`);
+      await loadBackups();
+      if (downloadAfter && filename) {
+        await downloadBackupFile(filename);
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      btnDl.disabled = false;
+      btnCreate.disabled = false;
+    }
+  }
+
+  async function downloadBackupFile(filename) {
+    try {
+      const authToken = localStorage.getItem('api_token');
+      const response = await fetch(`${API_BASE}/database/backups/${encodeURIComponent(filename)}`, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      });
+      if (!response.ok) {
+        let msg = 'Gagal mengunduh file backup.';
+        try { const err = await response.json(); if (err.message) msg = err.message; } catch {}
+        throw new Error(msg);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async function restoreFromUpload(file) {
+    const restoreBtn = document.getElementById('btn-restore-upload');
+    const restoreInput = document.getElementById('restore-sql-file');
+    const restoreLabel = document.getElementById('restore-file-label');
+    restoreBtn.disabled = true;
+    try {
+      const fd = new FormData();
+      fd.append('sql_file', file);
+      const authToken = localStorage.getItem('api_token');
+      const response = await fetch(`${API_BASE}/database/restore`, {
+        method: 'POST',
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        body: fd,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Restore database gagal.');
+      }
+      showToast(`Database berhasil di-restore! Snapshot aman: ${result.data?.safety_backup || '-'}`);
+      if (restoreInput) restoreInput.value = '';
+      if (restoreLabel) restoreLabel.textContent = 'Klik untuk memilih file .sql';
+      await loadKategori();
+      loadStats();
+      loadBackups();
+    } catch (err) {
+      showToast(err.message, 'error');
+      restoreBtn.disabled = !restoreInput?.files?.length;
+    }
+  }
+
+  async function restoreFromServer(filename) {
+    try {
+      const res = await api('/database/restore', { method: 'POST', body: { filename } });
+      showToast(`Database berhasil di-restore! Snapshot aman: ${res.data?.safety_backup || '-'}`);
+      await loadKategori();
+      loadStats();
+      loadBackups();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   }
 
   // Bootstrap halaman
@@ -1074,6 +1800,6 @@
     bindEvents();
     await loadKategori();
     loadStats();
-    switchSection('barang');
+    layoutCtrl.navigate(layoutCtrl.getInitialSection(), { push: false });
   })();
 })();

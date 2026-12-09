@@ -22,14 +22,23 @@ final class PeminjamanController extends BaseController
     }
     public function show(array $p, array $user): never
     {
-        $s=Database::connection()->prepare('SELECT p.*,u.nama_lengkap nama_peminjam,b.nama_barang,pet.nama_lengkap nama_petugas,pg.tgl_kembali,pg.denda,pg.hari_terlambat,pg.kondisi_kembali,pg.catatan catatan_pengembalian FROM peminjaman p JOIN users u ON u.id_user=p.id_user JOIN barang b ON b.id_barang=p.id_barang LEFT JOIN users pet ON pet.id_user=p.id_petugas LEFT JOIN pengembalian pg ON pg.id_peminjaman=p.id_peminjaman WHERE p.id_peminjaman=?');
+        $s=Database::connection()->prepare('SELECT p.*,u.nama_lengkap nama_peminjam,u.no_telp no_telp_peminjam,b.kode_barang,b.barcode,b.nama_barang,k.nama_kategori,pet.nama_lengkap nama_petugas,pg.tgl_kembali,pg.denda,pg.hari_terlambat,pg.kondisi_kembali,pg.catatan catatan_pengembalian FROM peminjaman p JOIN users u ON u.id_user=p.id_user JOIN barang b ON b.id_barang=p.id_barang JOIN kategori k ON k.id_kategori=b.id_kategori LEFT JOIN users pet ON pet.id_user=p.id_petugas LEFT JOIN pengembalian pg ON pg.id_peminjaman=p.id_peminjaman WHERE p.id_peminjaman=?');
         $s->execute([$this->id($p)]);$r=$s->fetch();if(!$r)Response::error('Peminjaman tidak ditemukan.',404);
         if($user['role']==='peminjam' && (int)$r['id_user']!==(int)$user['id_user'])Response::error('Tidak boleh melihat peminjaman pengguna lain.',403);
         Response::success($r);
     }
     public function store(array $p, array $user): never
     {
-        $d=$this->body();$this->validate($d,['id_barang'=>'required|integer|min:1','jumlah'=>'required|integer|min:1','tgl_pinjam'=>'required|date','tgl_kembali_rencana'=>'required|date','catatan'=>'nullable|string|max:255']);
+        $d=$this->body();
+        if(isset($d['items']) && is_array($d['items'])){
+            $this->validate($d,['tgl_pinjam'=>'required|date','tgl_kembali_rencana'=>'required|date','catatan'=>'nullable|string|max:255']);
+            if($d['tgl_kembali_rencana']<$d['tgl_pinjam'])Response::error('Tanggal kembali harus sama atau setelah tanggal pinjam.',422);
+            $this->run(function()use($user,$d){
+                $ids=(new PeminjamanService())->createBatch((int)$user['id_user'],$d['items'],$d);
+                return ['id_peminjaman'=>$ids[0]??0,'ids'=>$ids,'count'=>count($ids)];
+            },'Pengajuan peminjaman berhasil',201);
+        }
+        $this->validate($d,['id_barang'=>'required|integer|min:1','jumlah'=>'required|integer|min:1','tgl_pinjam'=>'required|date','tgl_kembali_rencana'=>'required|date','catatan'=>'nullable|string|max:255']);
         if($d['tgl_kembali_rencana']<$d['tgl_pinjam'])Response::error('Tanggal kembali harus sama atau setelah tanggal pinjam.',422);
         $this->run(fn()=>['id_peminjaman'=>(new PeminjamanService())->create((int)$user['id_user'],$d)],'Pengajuan peminjaman berhasil',201);
     }
@@ -39,7 +48,8 @@ final class PeminjamanController extends BaseController
     }
     public function reject(array $p, array $user): never
     {
-        $d=$this->body();$this->validate($d,['catatan'=>'required|string|max:255']);
-        $this->run(function()use($p,$user,$d){(new PeminjamanService())->reject($this->id($p),(int)$user['id_user'],$d['catatan']);return null;},'Peminjaman berhasil ditolak');
+        $d=$this->body();$this->validate($d,['catatan'=>'nullable|string|max:255']);
+        $note=isset($d['catatan'])&&trim((string)$d['catatan'])!==''?trim((string)$d['catatan']):null;
+        $this->run(function()use($p,$user,$note){(new PeminjamanService())->reject($this->id($p),(int)$user['id_user'],$note);return null;},'Peminjaman berhasil ditolak');
     }
 }

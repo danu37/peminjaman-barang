@@ -1,5 +1,8 @@
 (() => {
   const REMEMBER_KEY = 'remembered_username';
+  let isLoggingIn = false;
+  let isRegistering = false;
+  let isLoggingOut = false;
 
   const els = {
     tabButtons: document.querySelectorAll('[data-auth-tab]'),
@@ -15,6 +18,7 @@
     sessionLogoutBtn: document.getElementById('session-logout-btn'),
     loginUsername: document.getElementById('login-username'),
     loginPassword: document.getElementById('login-password'),
+    capsLockHint: document.getElementById('caps-lock-hint'),
     rememberUsername: document.getElementById('remember-username'),
     loginSubmit: document.getElementById('login-submit'),
     regNama: document.getElementById('reg-nama'),
@@ -32,14 +36,14 @@
 
   const TAB_META = {
     login: {
-      title: 'Selamat datang kembali',
-      subtitle: 'Masuk menggunakan username dan password akun Anda.',
-      pageTitle: 'Masuk - Peminjaman Barang',
+      title: 'Masuk ke Akun Anda',
+      subtitle: 'Masukkan username dan password untuk mengakses Sistem Informasi Peminjaman Barang.',
+      pageTitle: 'Masuk - Sistem Peminjaman Barang',
     },
     register: {
-      title: 'Buat akun peminjam',
+      title: 'Buat Akun Peminjam',
       subtitle: 'Lengkapi data di bawah untuk mulai mengajukan peminjaman barang.',
-      pageTitle: 'Daftar Akun - Peminjaman Barang',
+      pageTitle: 'Daftar Akun - Sistem Peminjaman Barang',
     },
   };
 
@@ -128,6 +132,7 @@
   function setSubmitting(button, loading, idleText, loadingText) {
     if (!button) return;
     button.disabled = loading;
+    button.setAttribute('aria-busy', String(loading));
     const spinner = button.querySelector('[data-spinner]');
     const label = button.querySelector('[data-btn-label]');
     if (spinner) spinner.classList.toggle('hidden', !loading);
@@ -168,6 +173,14 @@
       }
       url.hash = '';
       window.history.replaceState({}, '', url);
+    }
+
+    if (activeMode === 'register') {
+      els.regNama?.focus();
+    } else if (els.loginUsername?.value?.trim()) {
+      els.loginPassword?.focus();
+    } else {
+      els.loginUsername?.focus();
     }
   }
 
@@ -232,23 +245,24 @@
         const show = target.type === 'password';
         target.type = show ? 'text' : 'password';
         btn.setAttribute('aria-label', show ? 'Sembunyikan password' : 'Tampilkan password');
+        btn.setAttribute('aria-pressed', String(show));
         btn.querySelector('[data-eye-open]')?.classList.toggle('hidden', show);
         btn.querySelector('[data-eye-closed]')?.classList.toggle('hidden', !show);
+        target.focus();
       });
     });
   }
 
-  function setupDemoAccounts() {
-    document.querySelectorAll('[data-demo-user]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        switchTab('login');
-        if (els.loginUsername) els.loginUsername.value = btn.dataset.demoUser || '';
-        if (els.loginPassword) els.loginPassword.value = btn.dataset.demoPass || '';
-        clearFieldErrors(els.loginForm);
-        clearAlert();
-        els.loginPassword?.focus();
-      });
-    });
+  function setupCapsLockWarning() {
+    if (!els.loginPassword || !els.capsLockHint) return;
+    const checkCaps = (e) => {
+      if (typeof e.getModifierState === 'function') {
+        els.capsLockHint.classList.toggle('hidden', !e.getModifierState('CapsLock'));
+      }
+    };
+    els.loginPassword.addEventListener('keyup', checkCaps);
+    els.loginPassword.addEventListener('keydown', checkCaps);
+    els.loginPassword.addEventListener('blur', () => els.capsLockHint.classList.add('hidden'));
   }
 
   function checkExistingSession() {
@@ -279,7 +293,7 @@
           d.classList.add('bg-emerald-400');
         });
         els.apiStatusTexts.forEach((t) => {
-          t.textContent = 'API Terhubung & Siap';
+          t.textContent = 'Layanan Siap';
         });
         return;
       }
@@ -291,7 +305,7 @@
       d.classList.add('bg-rose-400');
     });
     els.apiStatusTexts.forEach((t) => {
-      t.textContent = 'API Belum Terhubung (Cek Apache)';
+      t.textContent = 'Layanan Tidak Terjangkau';
     });
   }
 
@@ -305,16 +319,24 @@
   });
 
   els.sessionLogoutBtn?.addEventListener('click', async () => {
+    if (isLoggingOut) return;
+    isLoggingOut = true;
+    els.sessionLogoutBtn.disabled = true;
+    els.sessionLogoutBtn.textContent = 'Keluar...';
     try {
       await api('/logout', { method: 'POST' });
     } catch {
       // Tetap hapus sesi lokal walaupun token sudah kedaluwarsa
+    } finally {
+      const remembered = localStorage.getItem(REMEMBER_KEY);
+      localStorage.clear();
+      if (remembered) localStorage.setItem(REMEMBER_KEY, remembered);
+      els.sessionBanner?.classList.add('hidden');
+      els.sessionLogoutBtn.disabled = false;
+      els.sessionLogoutBtn.textContent = 'Keluar';
+      isLoggingOut = false;
+      showAlert('success', 'Sesi sebelumnya telah diakhiri.');
     }
-    const remembered = localStorage.getItem(REMEMBER_KEY);
-    localStorage.clear();
-    if (remembered) localStorage.setItem(REMEMBER_KEY, remembered);
-    els.sessionBanner?.classList.add('hidden');
-    showAlert('success', 'Sesi sebelumnya telah diakhiri.');
   });
 
   els.regPassword?.addEventListener('input', updateStrengthMeter);
@@ -338,6 +360,7 @@
 
   els.loginForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isLoggingIn) return;
     clearAlert();
     clearFieldErrors(els.loginForm);
 
@@ -355,6 +378,7 @@
     }
     if (hasClientError) return;
 
+    isLoggingIn = true;
     setSubmitting(els.loginSubmit, true, 'Masuk ke Aplikasi', 'Memverifikasi...');
     try {
       const result = await api('/login', {
@@ -372,11 +396,12 @@
       localStorage.setItem('api_token', result.data.token);
       localStorage.setItem('current_user', JSON.stringify(result.data.user));
       const targetUrl = result.data.user?.role === 'admin' ? 'admin.html' : 'dashboard.html';
-      showAlert('success', 'Login berhasil! Mengalihkan...');
+      showAlert('success', 'Login berhasil! Mengalihkan ke halaman Anda...');
       setTimeout(() => {
         window.location.href = targetUrl;
-      }, 350);
+      }, 300);
     } catch (error) {
+      isLoggingIn = false;
       applyApiErrors(els.loginForm, error);
       setSubmitting(els.loginSubmit, false, 'Masuk ke Aplikasi', 'Memverifikasi...');
     }
@@ -384,6 +409,7 @@
 
   els.registerForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (isRegistering) return;
     clearAlert();
     clearFieldErrors(els.registerForm);
 
@@ -423,6 +449,7 @@
     }
     if (hasClientError) return;
 
+    isRegistering = true;
     setSubmitting(els.registerSubmit, true, 'Daftar Akun', 'Mendaftarkan...');
     try {
       await api('/register', {
@@ -446,6 +473,7 @@
     } catch (error) {
       applyApiErrors(els.registerForm, error);
     } finally {
+      isRegistering = false;
       setSubmitting(els.registerSubmit, false, 'Daftar Akun', 'Mendaftarkan...');
     }
   });
@@ -458,7 +486,7 @@
   }
 
   setupPasswordToggles();
-  setupDemoAccounts();
+  setupCapsLockWarning();
   checkExistingSession();
   checkApiHealth();
   switchTab(getInitialMode(), { preserveAlert: true, updateUrl: false });

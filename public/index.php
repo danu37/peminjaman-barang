@@ -13,7 +13,9 @@ use App\Controllers\BarangController;
 use App\Controllers\PeminjamanController;
 use App\Controllers\PengembalianController;
 use App\Controllers\DashboardController;
+use App\Controllers\DatabaseController;
 use App\Controllers\LaporanController;
+use App\Controllers\ChatbotController;
 
 $router = new Router();
 $auth = new AuthMiddleware();
@@ -60,7 +62,16 @@ $router->group('/api', [$auth], function (Router $r) {
     $r->get('/laporan/inventaris', [LaporanController::class, 'inventaris'], ['admin', 'petugas']);
     $r->get('/laporan/pengembalian', [LaporanController::class, 'pengembalian'], ['admin', 'petugas']);
     $r->get('/laporan/terlambat', [LaporanController::class, 'terlambat'], ['admin', 'petugas']);
+    $r->get('/laporan/denda', [LaporanController::class, 'denda'], ['admin', 'petugas']);
     $r->get('/laporan/aktivitas', [LaporanController::class, 'aktivitas'], ['admin']);
+
+    $r->get('/database/backups', [DatabaseController::class, 'index'], ['admin']);
+    $r->post('/database/backup', [DatabaseController::class, 'backup'], ['admin']);
+    $r->get('/database/backups/{filename}', [DatabaseController::class, 'download'], ['admin']);
+    $r->delete('/database/backups/{filename}', [DatabaseController::class, 'destroy'], ['admin']);
+    $r->post('/database/restore', [DatabaseController::class, 'restore'], ['admin']);
+
+    $r->post('/chatbot', [ChatbotController::class, 'chat']);
 });
 
 try {

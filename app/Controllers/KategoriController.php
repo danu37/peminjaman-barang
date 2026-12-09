@@ -8,7 +8,17 @@ final class KategoriController extends BaseController
 {
     public function index(): never
     {
-        $s=Database::connection()->query('SELECT k.*,COUNT(b.id_barang) jumlah_barang FROM kategori k LEFT JOIN barang b ON b.id_kategori=k.id_kategori GROUP BY k.id_kategori ORDER BY k.nama_kategori');
+        $db = Database::connection();
+        $sql = 'SELECT k.*,COUNT(b.id_barang) jumlah_barang FROM kategori k LEFT JOIN barang b ON b.id_kategori=k.id_kategori';
+        $params = [];
+        if (!empty($_GET['search'])) {
+            $q = '%' . trim((string)$_GET['search']) . '%';
+            $sql .= ' WHERE (k.nama_kategori LIKE ? OR k.deskripsi LIKE ?)';
+            $params = [$q, $q];
+        }
+        $sql .= ' GROUP BY k.id_kategori ORDER BY k.nama_kategori';
+        $s = $db->prepare($sql);
+        $s->execute($params);
         Response::success($s->fetchAll());
     }
     public function show(array $p): never
