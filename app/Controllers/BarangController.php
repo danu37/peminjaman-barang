@@ -68,11 +68,42 @@ final class BarangController extends BaseController
         LogService::record((int)$user['id_user'],'EDIT BARANG',"Memperbarui data barang ID {$id}");
         Response::success(null,'Barang berhasil diperbarui');
     }
-    public function destroy(array $p): never
+    public function destroy(array $p, array $user): never
     {
-        $s=Database::connection()->prepare('DELETE FROM barang WHERE id_barang=?');
-        try{$s->execute([$this->id($p)]);}catch(\PDOException $e){Response::error('Barang memiliki riwayat peminjaman sehingga tidak dapat dihapus.',409);}
-        if(!$s->rowCount())Response::error('Barang tidak ditemukan.',404);Response::success(null,'Barang dihapus');
+        $id=$this->id($p);
+        $db=Database::connection();
+
+        $infoStmt=$db->prepare('SELECT kode_barang, nama_barang FROM barang WHERE id_barang=? LIMIT 1');
+        $infoStmt->execute([$id]);
+        $item=$infoStmt->fetch();
+        if(!$item)Response::error('Barang tidak ditemukan.',404);
+
+        $activeStmt=$db->prepare("SELECT COUNT(*) FROM peminjaman WHERE id_barang=? AND status IN ('menunggu','disetujui')");
+        $activeStmt->execute([$id]);
+        $activeCount=(int)$activeStmt->fetchColumn();
+        if($activeCount>0){
+            Response::error('Barang tidak dapat dihapus karena masih sedang dipinjam atau memiliki pengajuan menunggu.',409);
+        }
+
+        $db->beginTransaction();
+        try{
+            $delRet=$db->prepare('DELETE pg FROM pengembalian pg JOIN peminjaman p ON p.id_peminjaman=pg.id_peminjaman WHERE p.id_barang=?');
+            $delRet->execute([$id]);
+
+            $delLoan=$db->prepare('DELETE FROM peminjaman WHERE id_barang=?');
+            $delLoan->execute([$id]);
+
+            $delItem=$db->prepare('DELETE FROM barang WHERE id_barang=?');
+            $delItem->execute([$id]);
+
+            $db->commit();
+        }catch(\Throwable $e){
+            if($db->inTransaction())$db->rollBack();
+            Response::error('Gagal menghapus barang karena masih terikat relasi data.',409);
+        }
+
+        LogService::record((int)$user['id_user'],'HAPUS BARANG',"Menghapus barang {$item['kode_barang']} - {$item['nama_barang']}");
+        Response::success(null,'Barang berhasil dihapus');
     }
     private function exists(int $id):bool{$s=Database::connection()->prepare('SELECT 1 FROM barang WHERE id_barang=?');$s->execute([$id]);return(bool)$s->fetchColumn();}
 }

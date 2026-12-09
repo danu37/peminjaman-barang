@@ -318,6 +318,13 @@ window.UI = (() => {
 
           <div class="my-3 border-t border-dashed border-slate-400"></div>
 
+          <!-- Barcode Barang / Nota -->
+          <div class="text-center">
+            <svg id="ds-nota-barcode" class="mx-auto max-w-full"></svg>
+          </div>
+
+          <div class="my-3 border-t border-dashed border-slate-400"></div>
+
           <div class="grid grid-cols-2 gap-3 text-center text-[10px]">
             <div>
               <p>Peminjam</p>
@@ -336,6 +343,30 @@ window.UI = (() => {
             <p>Simpan nota ini sebagai bukti sah.</p>
           </div>
         `;
+
+        const barcodeVal = String(p.barcode || p.kode_barang || notaNo).trim();
+        const svgEl = sheet.querySelector('#ds-nota-barcode');
+        if (svgEl && barcodeVal) {
+          if (typeof window.JsBarcode === 'function') {
+            try {
+              window.JsBarcode(svgEl, barcodeVal, {
+                format: 'CODE128',
+                width: 1.4,
+                height: 34,
+                displayValue: true,
+                fontSize: 10,
+                fontOptions: 'bold',
+                margin: 2,
+                lineColor: '#000000',
+                background: '#ffffff',
+              });
+            } catch {
+              svgEl.outerHTML = `<p class="font-mono text-xs font-bold tracking-widest">${escapeHtml(barcodeVal)}</p>`;
+            }
+          } else {
+            svgEl.outerHTML = `<p class="font-mono text-xs font-bold tracking-widest">${escapeHtml(barcodeVal)}</p>`;
+          }
+        }
       }
     } catch (err) {
       if (sheet) {
